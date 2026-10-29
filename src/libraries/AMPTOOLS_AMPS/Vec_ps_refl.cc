@@ -301,7 +301,10 @@ UserAmplitude< Vec_ps_refl >( args ){
   m_gpi0               = inputArgs.omegagpi0;
   m_ghel               = inputArgs.gHelicity;
   m_noBarrier          = inputArgs.noBarrier;
-  
+
+  m_helAmp[0]          = clebschGordan( m_l, 1, 0, -1, 1, -1 );   // lambda = -1 
+  m_helAmp[1]          = clebschGordan( m_l, 1, 0, 0, 1, 0 );   // lambda = 0 
+  m_helAmp[2]          = clebschGordan( m_l, 1, 0, 1, 1, 1 );   // lambda = 1 
 
   // Open polarization file and retrieve histogram
   if( inputArgs.polFile != "" ){
@@ -544,10 +547,18 @@ Vec_ps_refl::calcAmplitude( GDouble** pKin, GDouble* userVars ) const
         }
     }
     else{
-        for( int lambda = -1; lambda <= 1; lambda++ ){  // sum over vector helicity
-            GDouble helAmp = clebschGordan( m_l, 1, 0, lambda, m_j, lambda );
-            amplitude += conj( wignerD( m_j, m_m, lambda, cosThetaX, phiX ) ) * 
+        if( m_j == 1 ){
+            for( int lambda = -1; lambda <= 1; lambda++ ){  // sum over vector helicity
+                amplitude += conj( wignerD( m_j, m_m, lambda, cosThetaX, phiX ) ) * 
+                        m_helAmp[lambda+1] * conj( wignerD( 1, lambda, 0, cosThetaH, phiH ) );
+            }
+        }
+        else{
+            for( int lambda = -1; lambda <= 1; lambda++ ){  // sum over vector helicity
+                GDouble helAmp = clebschGordan( m_l, 1, 0, lambda, m_j, lambda );
+                amplitude += conj( wignerD( m_j, m_m, lambda, cosThetaX, phiX ) ) * 
                         helAmp * conj( wignerD( 1, lambda, 0, cosThetaH, phiH ) );
+            }
         }
     }
 

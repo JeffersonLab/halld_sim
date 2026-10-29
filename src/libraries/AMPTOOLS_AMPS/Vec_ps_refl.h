@@ -153,7 +153,7 @@ private:
 	int  m_ghel;
 	bool m_noBarrier;
 	
-	
+	GDouble m_helAmp[3];
 };
 
 #endif
