@@ -427,12 +427,13 @@ Vec_ps_refl::calcUserVars( GDouble** pKin, GDouble* userVars ) const{
   }
 */
   VecPSAngles angles = getVecPSAnglesGJ( beam, xMeson, vec, vecDaught1, vecDaught2 );
+
+  GDouble cosThetaX = angles.cosThetaX;
+  GDouble phiX = angles.phiX;
+//  GDouble prodAngle = xDecayAngles[2]; // bigPhi
+  GDouble cosThetaH = angles.cosThetaH;
+  GDouble phiH = angles.phiH;
 /*
-  GDouble cosTheta = TMath::Cos(xDecayAngles[0]);
-  GDouble phi = xDecayAngles[1];
-  GDouble prodAngle = xDecayAngles[2]; // bigPhi
-  GDouble cosThetaH = TMath::Cos(vectorDecayAngles[0]);
-  GDouble phiH = vectorDecayAngles[1];
   GDouble xMesonMass = xMeson.M();
   GDouble vecMass = vec.M();
   GDouble psMass = ps.M();
@@ -449,6 +450,7 @@ Vec_ps_refl::calcUserVars( GDouble** pKin, GDouble* userVars ) const{
   cout << "phiH (old): " << phiH << endl;
   cout << "phiH (new): " << angles.phiH << endl;
 */
+
   userVars[kCosThetaX]  = angles.cosThetaX;
   userVars[kPhiX]       = angles.phiX;
   userVars[kCosThetaH]  = angles.cosThetaH;
@@ -457,6 +459,40 @@ Vec_ps_refl::calcUserVars( GDouble** pKin, GDouble* userVars ) const{
   userVars[kXMesonMass] = xMeson.M();
   userVars[kVecMass]    = vec.M();
   userVars[kPSMass]     = ps.M();
+
+  // wigner D functions
+  complex< GDouble > wignerDX11     = wignerD( m_j, 1, 1, cosThetaX, phiX );
+  complex< GDouble > wignerDX10     = wignerD( m_j, 1, 0, cosThetaX, phiX );
+  complex< GDouble > wignerDX1m1    = wignerD( m_j, 1, -1, cosThetaX, phiX );
+  complex< GDouble > wignerDH1      = wignerD( 1, 1, 0, cosThetaH, phiH );
+
+  // wignerDXmlambda (describing the decay of the initial meson)
+  userVars[kWignerDX11Re]   = wignerDX11.real();     // 0.5 cos(phiX) (1+cosThetaX)
+  userVars[kWignerDX11Im]   = -wignerDX11.imag();    // 0.5 sin(phiX) (1+cosThetaX)
+  userVars[kWignerDX10Re]   = wignerDX10.real();     // -1/sqrt(2) cos(phiX) sin(thetaX)
+  userVars[kWignerDX10Im]   = -wignerDX10.imag();    // -1/sqrt(2) sin(phiX) sin(thetaX)
+  userVars[kWignerDX1m1Re]  = wignerDX1m1.real();    // 0.5 cos(phiX) (1-cosThetaX)
+  userVars[kWignerDX1m1Im]  = -wignerDX1m1.imag();   // 0.5 sin(phiX) (1-cosThetaX)
+  userVars[kWignerDX01Re]   = wignerD( m_j, 0, 1, cosThetaX, phiX ).real();     // 1/sqrt(2) sin(thetaX)
+  // wignerDX01Im = 0
+  userVars[kWignerDX00Re]   = wignerD( m_j, 0, 0, cosThetaX, phiX ).real();     // cosThetaX
+  // wignerDX00Im = 0
+  // wignerDX0m1Re = -wignerDX01Re      // -1/sqrt(2) sin(thetaX)
+  // wignerDX0m1Im = 0
+  // wignerDXm11Re = wignerDX1m1Re      // 0.5 cos(phiX) (1-cosThetaX)
+  // wignerDXm11Im = -wignerDX1m1Im     // -0.5 sin(phiX) (1-cosThetaX)
+  // wignerDXm10Re = -wignerDX10Re      // 1/sqrt(2) cos(phiX) sin(thetaX)
+  // wignerDXm10Im = wignerDX10Im       // -1/sqrt(2) sin(phiX) sin(thetaX)
+  // wignerDXm1m1Re = wignerDX11Re      // 0.5 cos(phiX) (1+cosThetaX)
+  // wignerDXm1m1Im = -wignerDX11Im     // -0.5 sin(phiX) (1+cosThetaX)
+
+  // wignerDHlambda (describing the decay of the vector meson)
+  userVars[kWignerDH1Re]    = wignerDH1.real();   // -1/sqrt(2) cos(phiH) sin(thetaH)
+  userVars[kWignerDH1Im]    = -wignerDH1.imag();  // -1/sqrt(2) sin(phiH) sin(thetaH)
+  userVars[kWignerDH0Re]    = wignerD( 1, 0, 0, cosThetaH, phiH ).real();   // cosThetaH
+  // wignerDH0Im = 0
+  // wignerDHm1Re = -wignerDH1Re    // 1/sqrt(2) cos(phiH) sin(thetaH)
+  // wignerDHm1Im = wignerDH1Im
 /*
   complex <GDouble> amplitude(0,0);
   static const complex <GDouble> i(0,1);
@@ -530,6 +566,19 @@ Vec_ps_refl::calcAmplitude( GDouble** pKin, GDouble* userVars ) const
     GDouble vecMass     = userVars[kVecMass];
     GDouble psMass      = userVars[kPSMass];
 
+    GDouble wigDX11Re   = userVars[kWignerDX11Re];
+    GDouble wigDX11Im   = userVars[kWignerDX11Im];
+    GDouble wigDX10Re   = userVars[kWignerDX10Re];
+    GDouble wigDX10Im   = userVars[kWignerDX10Im];
+    GDouble wigDX1m1Re  = userVars[kWignerDX1m1Re];
+    GDouble wigDX1m1Im  = userVars[kWignerDX1m1Im];
+    GDouble wigDX01Re   = userVars[kWignerDX01Re];
+    GDouble wigDX00Re   = userVars[kWignerDX00Re];
+
+    GDouble wigDH1Re    = userVars[kWignerDH1Re];
+    GDouble wigDH1Im    = userVars[kWignerDH1Im];
+    GDouble wigDH0Re    = userVars[kWignerDH0Re];
+
     if( m_gpi0 ){       // radiative omega decay
         for (int lambda = -1; lambda <= 1; lambda++) { // sum over vector helicity
             GDouble helAmp = clebschGordan(m_l, 1, 0, lambda, m_j, lambda);
@@ -548,9 +597,29 @@ Vec_ps_refl::calcAmplitude( GDouble** pKin, GDouble* userVars ) const
     }
     else{
         if( m_j == 1 ){
-            for( int lambda = -1; lambda <= 1; lambda++ ){  // sum over vector helicity
-                amplitude += conj( wignerD( m_j, m_m, lambda, cosThetaX, phiX ) ) * 
-                        m_helAmp[lambda+1] * conj( wignerD( 1, lambda, 0, cosThetaH, phiH ) );
+            if( m_m == 1 ){
+                // lambda == 1
+                amplitude += ( wigDX11Re + i*wigDX11Im ) * m_helAmp[2] * ( wigDH1Re + i*wigDH1Im );
+                // lambda == 0
+                amplitude += ( wigDX10Re + i*wigDX10Im ) * m_helAmp[1] * ( wigDH0Re );
+                // lambda == -1
+                amplitude += ( wigDX1m1Re + i*wigDX1m1Im ) * m_helAmp[0] * ( -1*wigDH1Re + i*wigDH1Im );
+            }
+            else if( m_m == 0 ){
+                // lambda == 1
+                amplitude += wigDX01Re * m_helAmp[2] * ( wigDH1Re + i*wigDH1Im );
+                // lambda == 0
+                amplitude += wigDX00Re * m_helAmp[1] * wigDH0Re;
+                // lambda == -1
+                amplitude += -1*wigDX01Re * m_helAmp[0] * ( -1*wigDH1Re + i*wigDH1Im );
+            }
+            else if( m_m == -1 ){
+                // lambda == 1
+                amplitude += ( wigDX1m1Re - i*wigDX1m1Im ) * m_helAmp[2] * ( wigDH1Re + i*wigDH1Im );
+                // lambda == 0
+                amplitude += ( -1*wigDX10Re + i*wigDX10Im ) * m_helAmp[1] * ( wigDH0Re );
+                // lambda == -1
+                amplitude += ( wigDX11Re - i*wigDX11Im ) * m_helAmp[0] * ( -1*wigDH1Re + i*wigDH1Im );
             }
         }
         else{

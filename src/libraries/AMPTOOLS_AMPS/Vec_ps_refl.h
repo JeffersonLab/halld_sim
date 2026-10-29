@@ -41,7 +41,11 @@ public:
 	// the framework of the number of user-defined variables.
 		
 	enum UserVars { kCosThetaX = 0, kPhiX, kCosThetaH, kPhiH,
-	                kBigPhiLab, kXMesonMass, kVecMass, kPSMass, kNumUserVars };
+	                kBigPhiLab, kXMesonMass, kVecMass, kPSMass, 
+                    kWignerDX11Re, kWignerDX11Im, kWignerDX10Re,
+                    kWignerDX10Im, kWignerDX1m1Re, kWignerDX1m1Im,
+                    kWignerDX01Re, kWignerDX00Re, kWignerDH1Re, 
+                    kWignerDH1Im, kWignerDH0Re, kNumUserVars };
 	//enum UserVars { uv_ampRe = 0, uv_ampIm, kNumUserVars };
 	unsigned int numUserVars() const { return kNumUserVars; }
 	
