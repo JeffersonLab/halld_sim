@@ -56,12 +56,20 @@ public:
 private:
 
   pair< string, string > m_daughters;
+  AmpParameter m_scale;
+  AmpParameter m_slope;
+  AmpParameter m_phase;
+/*
+  AmpParameter m_mag_p0;
+  AmpParameter m_mag_p1;
+  AmpParameter m_phi_p0;
+
   AmpParameter m_real_p0;
   AmpParameter m_real_p1;
   AmpParameter m_imag_p0;
 
   GDouble m_imag_p1;
-
+*/
 };
 
 #endif

@@ -21,6 +21,24 @@ UserAmplitude< Linear >( args )
   
   m_daughters = pair< string, string >( args[0], args[1] );
 
+  m_scale = AmpParameter( args[2] );
+  m_slope = AmpParameter( args[3] );
+  m_phase = AmpParameter( args[4] );
+
+  registerParameter( m_scale );
+  registerParameter( m_slope );
+  registerParameter( m_phase );
+
+
+/*
+  m_mag_p0 = AmpParameter( args[2] );
+  m_mag_p1 = AmpParameter( args[3] );
+  m_phi_p0 = AmpParameter( args[4] );
+
+  registerParameter( m_mag_p0 );
+  registerParameter( m_mag_p1 );
+  registerParameter( m_phi_p0 );
+
   m_real_p0 = AmpParameter( args[2] );
   m_real_p1 = AmpParameter( args[3] );
   m_imag_p0 = AmpParameter( args[4] );
@@ -28,6 +46,7 @@ UserAmplitude< Linear >( args )
   registerParameter( m_real_p0 );
   registerParameter( m_real_p1 );
   registerParameter( m_imag_p0 );
+*/
 }
 
 complex< GDouble >
@@ -35,9 +54,13 @@ Linear::calcAmplitude( GDouble** pKin, GDouble* userVars ) const
 {
   GDouble mass = userVars[kMass];
 
+  double real_tot = m_scale * cos( m_phase ) * ( 1 + m_slope * mass );
+  double imag_tot = m_scale * sin( m_phase ) * ( 1 + m_slope * mass );
+
+/*
   double real_tot = m_real_p0 + m_real_p1 * mass;
   double imag_tot = m_imag_p0 + m_imag_p1 * mass;
-
+*/
   complex< GDouble > ans( real_tot, imag_tot );
   return ans;
 }
@@ -71,7 +94,7 @@ void Linear::calcUserVars( GDouble** pKin, GDouble* userVars ) const
 void
 Linear::updatePar( const AmpParameter& par )
 {
-  m_imag_p1 = m_real_p1 * m_imag_p0 / m_real_p0;
+//  m_imag_p1 = m_real_p1 * m_imag_p0 / m_real_p0;
 }
 
 
