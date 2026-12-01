@@ -236,7 +236,8 @@ void BeamProperties::fillFluxFromROOT() {
 
 	// open histograms and check that they exist
 	if(mBeamHistNameMap.count("ROOTFluxName")) {
-		fluxVsEgamma = (TH1D*)fFlux->Get(mBeamHistNameMap.at("ROOTFluxName").data())->Clone("BeamProperties_FluxVsEgamma");
+		TH1D *h = (TH1D*)fFlux->Get(mBeamHistNameMap.at("ROOTFluxName").data());
+		fluxVsEgamma = h ? (TH1D*)h->Clone("BeamProperties_FluxVsEgamma") : NULL;
 	}
 	else {
 		cout << "BeamProperties ERROR:  ROOT flux histogram name not defined in configuration file" << endl;
@@ -282,7 +283,8 @@ void BeamProperties::fillPolFromROOT() {
 
 	// open histograms and check that they exist
 	if(mBeamHistNameMap.count("ROOTPolName")) {
-		polFracVsEgamma = (TH1D*)fPol->Get(mBeamHistNameMap.at("ROOTPolName").data())->Clone("BeamProperties_PolFracVsEgamma");
+		TH1D *h = (TH1D*)fPol->Get(mBeamHistNameMap.at("ROOTPolName").data());
+		polFracVsEgamma = h ? (TH1D*)h->Clone("BeamProperties_PolFracVsEgamma") : NULL;
 	}
 	else {
 		cout << "BeamProperties ERROR:  ROOT polarization histogram name not defined in configuration file" << endl;
