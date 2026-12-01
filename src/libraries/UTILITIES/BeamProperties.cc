@@ -294,7 +294,7 @@ void BeamProperties::fillPolFromROOT() {
 	}
 
 	// check contents of polarization histogram, and remove problematic bins with polarization > 100%
-	for(int i=0; i<polFracVsEgamma->GetNbinsX(); i++)
+	for(int i=1; i<=polFracVsEgamma->GetNbinsX(); i++)
 		if(fabs(polFracVsEgamma->GetBinContent(i)) > 1.0)
 			polFracVsEgamma->SetBinContent(i, 0);
 
