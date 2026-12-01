@@ -22,6 +22,8 @@ class tagh_config_t
 };
 
 
+extern thread_local tagh_config_t *tagh_config_instance;
+
 class TAGHSmearer : public Smearer
 {
   public:
@@ -29,6 +31,8 @@ class TAGHSmearer : public Smearer
 		tagh_config = new tagh_config_t(event);
 	}
 	~TAGHSmearer() {
+		if (tagh_config_instance == tagh_config)
+			tagh_config_instance = 0;
 		delete tagh_config;
 	}
 	
