@@ -10,6 +10,7 @@
 #define _MYPROCESSOR_H_
 
 #include <string>
+#include <atomic>
 
 #include <JANA/JEventProcessor.h>
 
@@ -36,7 +37,7 @@ class MyProcessor:public JEventProcessor
       void Finish() override;
       ofstream *ofs;
       hddm_s::ostream *fout; 
-      unsigned long Nevents_written;
+      std::atomic<unsigned long> Nevents_written;
 
    private:
       int  HDDM_USE_COMPRESSION;

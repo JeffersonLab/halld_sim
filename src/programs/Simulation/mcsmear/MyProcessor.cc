@@ -10,6 +10,7 @@
 #include <map>
 #include <memory>
 #include <atomic>
+#include <mutex>
 #include <JANA/Geometry/JGeometryManager.h>
 
 
@@ -33,6 +34,7 @@ extern char *OUTFILENAME;
 extern std::map<hddm_s::istream*,double> files2merge;
 extern std::map<hddm_s::istream*,hddm_s::streamposition> start2merge;
 extern std::map<hddm_s::istream*,int> skip2merge;
+extern std::map<hddm_s::istream*,std::string> names2merge;
 
 static pthread_mutex_t output_file_mutex;
 static pthread_t output_file_mutex_last_owner;
@@ -627,7 +629,20 @@ void MyProcessor::Process(const std::shared_ptr<const JEvent>& event)
          for (RFiter = RFtimes.begin(); RFiter != RFtimes.end(); ++RFiter)
             if (RFiter->getJtag() == "TAGH")
                hddm_s_merger::set_t_shift_ns(-RFiter->getTsync());
+         long nonfinite0 = hddm_s_merger::get_nonfinite_times_this_thread();
          *record += *record2;
+         if (hddm_s_merger::get_nonfinite_times_this_thread() != nonfinite0) {
+            static std::mutex warned_mutex;
+            static std::map<hddm_s::istream*, bool> warned;
+            std::lock_guard<std::mutex> lock(warned_mutex);
+            if (!warned[iter->first]) {
+               warned[iter->first] = true;
+               std::cerr << "mcsmear WARNING: random-trigger file "
+                         << names2merge[iter->first] << " contains hits "
+                         << "with a non-finite time; they are merged as they "
+                         << "are (totals at the end of the job)" << std::endl;
+            }
+         }
       }
    }
 
@@ -656,12 +671,16 @@ void MyProcessor::Finish(void)
       ofs->close();
       cout << endl << "Closed HDDM file" << endl;
    }
-   cout << " " << Nevents_written << " event written to " << OUTFILENAME
+   cout << " " << Nevents_written.load() << " event written to " << OUTFILENAME
         << endl;
    if (files2merge.size() > 0)
       cout << " random-trigger merge: " << Nmerge_read << " events read, "
            << Nmerge_skipped << " skipped with fewer than "
            << MERGE_MIN_TAGGER_HITS << " tagger hits" << endl;
+   std::map<std::string, long> nonfinite = hddm_s_merger::get_nonfinite_time_counts();
+   for (auto &nf : nonfinite)
+      cout << " WARNING: " << nf.second << " random-trigger " << nf.first
+           << " hits with a non-finite time were merged" << endl;
    
    return; //NOERROR;
 }
