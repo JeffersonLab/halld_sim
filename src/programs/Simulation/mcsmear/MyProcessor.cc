@@ -29,6 +29,7 @@ using namespace std;
 #include <TRACKING/DMCThrown.h>
 #include <DRandom2.h>
 #include <FDCSmearer.h>
+#include <CDCSmearer.h>
 
 extern char *OUTFILENAME;
 extern std::map<hddm_s::istream*,double> files2merge;
@@ -231,6 +232,10 @@ void MyProcessor::Init(void)
                             "q4: > 0: FDC strip q = this x peakAmp after the random merge (a_scale of the data REST); <= 0 (default) = off");
    app->SetDefaultParameter("FDC:DRIFT_SMEAR_NS", fdc_config_t::FDC_DRIFT_SMEAR_NS,
                             "Gaussian drift-time smear in ns, common to the wire and strip hits of one track in one chamber; 0 = off");
+   app->SetDefaultParameter("CDC:LATE_FRAC", cdc_config_t::CDC_LATE_FRAC, "q7c2: fraction of CDC hits with an exponential delay (own random stream, never past the window); 0 = off");
+   app->SetDefaultParameter("CDC:LATE_TAU", cdc_config_t::CDC_LATE_TAU, "q7c2: mean of that delay in ns");
+   app->SetDefaultParameter("CDC:TSMEAR_SCALE", cdc_config_t::CDC_TSMEAR_SCALE,
+                            "q7c: universal factor on the CDC drift-time smear (CDC_TDRIFT_SIGMA + diffusion); 1 = CCDB as is");
    app->SetDefaultParameter("FDC:FIT_SMEAR_NS", fdc_config_t::FDC_FIT_SMEAR_NS,
                             "q7f: extra Gaussian drift-time smear in ns at the fit stage (after formation; conditioned on no hit crossing a time window); 0 = off");
    app->SetDefaultParameter("FDC:CATHODE_SIGMA", fdc_config_t::FDC_CATHODE_SIGMA_SET,

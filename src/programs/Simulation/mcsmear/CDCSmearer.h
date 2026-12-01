@@ -12,6 +12,8 @@ class cdc_config_t
 	cdc_config_t(const std::shared_ptr<const JEvent>& event);
 
 	double CDC_TDRIFT_SIGMA;
+	static double CDC_TSMEAR_SCALE;
+	static double CDC_LATE_FRAC, CDC_LATE_TAU;   // q7c2 (2026-11-29 04:25): fraction of CDC hits given an exponential delay of mean CDC_LATE_TAU ns (own random stream; a delay that would take the hit past the readout window is not applied, so no hit enters or leaves the window); 0 = off   // q7c CDC:TSMEAR_SCALE (2026-11-29): factor on the CDC drift-time smear (electronics + diffusion), universal; 1 = CCDB as is
 	double CDC_TIME_WINDOW;
 	double CDC_PEDESTAL_SIGMA;   // deprecated
 	double CDC_THRESHOLD_FACTOR; // number of pedestal sigmas for determining sparsification threshold - deprecated

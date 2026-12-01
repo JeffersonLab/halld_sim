@@ -1,6 +1,12 @@
 #include "CDCSmearer.h"
 #include "DANA/DEvent.h"
 
+double cdc_config_t::CDC_TSMEAR_SCALE(1.);
+double cdc_config_t::CDC_LATE_FRAC(0.);
+double cdc_config_t::CDC_LATE_TAU(0.);
+#include <random>
+#include <cstdint>
+
 //-----------
 // cdc_config_t  (constructor)
 //-----------
@@ -18,6 +24,8 @@ cdc_config_t::cdc_config_t(const std::shared_ptr<const JEvent>& event)
  		
  	// load data from CCDB
  	jout << "get CDC/cdc_parms parameters from CCDB..." << endl;
+ 	jout << "CDC q7c time smear scale: CDC:TSMEAR_SCALE = " << CDC_TSMEAR_SCALE << jendl;
+ 	jout << "CDC q7c2 late tail: CDC:LATE_FRAC = " << CDC_LATE_FRAC << ", CDC:LATE_TAU = " << CDC_LATE_TAU << " ns" << jendl;
     map<string, double> cdcparms;
     if(DEvent::GetCalib(event, "CDC/cdc_parms", cdcparms)) {
     	jerr << "Problem loading CDC/cdc_parms from CCDB!" << endl;
@@ -156,6 +164,7 @@ void CDCSmearer::SmearEvent(hddm_s::HDDM *record)
    /// objects will be replaced.
 
    double t_max = config->TRIGGER_LOOKBACK_TIME + cdc_config->CDC_TIME_WINDOW;
+   const uint64_t q7c_evno = record->getPhysicsEvent().getEventNo();   // q7c2 late tail: own random stream per event, ring, straw, truth hit
    // move to wire-dependent sparsification thresholds compared to an overall factor
    //double threshold = cdc_config->CDC_THRESHOLD_FACTOR * cdc_config->CDC_PEDESTAL_SIGMA; // for sparsification
 
@@ -282,13 +291,18 @@ void CDCSmearer::SmearEvent(hddm_s::HDDM *record)
 	    +cdc_config->CDC_DIFFUSION_PAR2*dsq
 	    +cdc_config->CDC_DIFFUSION_PAR3*dsq*d;
 	  double sig_electronics=cdc_config->CDC_TDRIFT_SIGMA*1.0e9;
-	  double t_sig=sig_electronics+sig_diffusion;
+	  double t_sig=(sig_electronics+sig_diffusion)*cdc_config_t::CDC_TSMEAR_SCALE;   // q7c: universal scale (1 = CCDB as is)
 
 	  t += gDRandom.SampleGaussian(t_sig);
 	  // Pedestal-smeared charge
 	  smearcharge =  gDRandom.SampleGaussian(cdc_config->CDC_PEDESTAL_SIGMA);
 	}
 
+        if (config->SMEAR_HITS && cdc_config_t::CDC_LATE_FRAC > 0 && cdc_config_t::CDC_LATE_TAU > 0) {
+          std::mt19937_64 rngc(0xC2B2AE3D27D4EB4FULL ^ (q7c_evno * 1000003ULL + 4099ULL * iter->getRing() + 7ULL * iter->getStraw() + (uint64_t)(titer - thits.begin())));
+          std::uniform_real_distribution<double> uc(0., 1.);
+          if (uc(rngc) < cdc_config_t::CDC_LATE_FRAC) { double dl = -cdc_config_t::CDC_LATE_TAU * log(1. - uc(rngc)); if (t + dl < t_max) t += dl; }
+        }
         q += smearcharge;
 
         amplitude += smearcharge;   // add on pedestal noise, then convert from charge to amplitude
