@@ -636,11 +636,11 @@ void MyProcessor::Process(const std::shared_ptr<const JEvent>& event)
       hddm_s_merger::truncate_hits(*record);
 
    // Write event to output file
-   //pthread_mutex_lock(&output_file_mutex);
-   //output_file_mutex_last_owner = pthread_self();
+   pthread_mutex_lock(&output_file_mutex);
+   output_file_mutex_last_owner = pthread_self();
    *fout << *record;
    Nevents_written++;
-   //pthread_mutex_unlock(&output_file_mutex);
+   pthread_mutex_unlock(&output_file_mutex);
 
    return; //NOERROR;
 }
