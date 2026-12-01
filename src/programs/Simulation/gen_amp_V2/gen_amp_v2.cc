@@ -415,7 +415,7 @@ int main( int argc, char* argv[] ){
       if( count(uvIndices.second.begin(), uvIndices.second.end(), true) > 0  ){
         ftGen.setUpperVtxMasses( getVertexMasses( pList, mpBW, uvIndices.first, uvIndices.second ) );
       }
-      if( count(lvIndices.second.begin(), lvIndices.second.end(), true) > 0 ) ftGen.setUpperVtxMasses( getVertexMasses( pList, mpBW, lvIndices.first, lvIndices.second ) );
+      if( count(lvIndices.second.begin(), lvIndices.second.end(), true) > 0 ) ftGen.setLowerVtxMasses( getVertexMasses( pList, mpBW, lvIndices.first, lvIndices.second ) );
       kin = ftGen.generate();
 
       // Rearranging indices in kinematics class to mimic reactionList
