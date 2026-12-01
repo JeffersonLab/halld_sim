@@ -569,7 +569,8 @@ void BeamProperties::fillPolFixed() {
 
 	polFracVsEgamma = (TH1D*)gDirectory->Get("BeamProperties_PolFracVsEgamma");
 	if(!polFracVsEgamma) polFracVsEgamma = new TH1D("BeamProperties_PolFracVsEgamma", "Polarization Fraction vs. E_{#gamma}", 1, 0., 13.);
-	polFracVsEgamma->SetBinContent(1, polMagnitude);
+	for(int i=0; i<=polFracVsEgamma->GetNbinsX()+1; i++)	// every bin: the histogram of generateCobrems has 1000
+		polFracVsEgamma->SetBinContent(i, polMagnitude);
 
         return;
 }
