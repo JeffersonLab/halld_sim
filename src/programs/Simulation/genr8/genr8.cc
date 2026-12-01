@@ -510,6 +510,7 @@ int main(int argc,char **argv)
 	    event_beam.p.space.x = 0;
 	    event_beam.p.space.y = 0;
 	    event_beam.p.space.z = cobrem_vs_E->GetRandom();
+	    event_beam.mass = 0; // photon beam: the mass is read only from the old fixed-beam line
     }
     else {
 	    event_beam = beam;
