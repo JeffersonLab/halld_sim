@@ -20,6 +20,7 @@
 //    subsequent analysis.
 
 #include <iostream>
+#include <cmath>
 #include <hddm_s_merger.h>
 #include <mcsmear_config.h>
 
@@ -1788,6 +1789,8 @@ hddm_s::EcalHitList &operator+=(hddm_s::EcalHitList &dst,
    hddm_s::EcalHitList::iterator iter;
    for (iter = src.begin(); iter != src.end(); ++iter) {
       double t = iter->getT() + t_shift_ns;
+      if (!std::isfinite(t))
+         continue;   // a hit without a valid time cannot be placed in time order or merged
       double ti = ecal_integration_window_ns;
       double dt = ti + 2*fadc250_period_ns;
       double newE = iter->getE();
