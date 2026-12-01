@@ -21,6 +21,7 @@ class fdc_config_t
 	double FDC_ADC_ASCALE;        // /FDC/digi_scales FDC_ADC_ASCALE; strip peakAmp = q / FDC_ADC_ASCALE, as in data (DFDCHit_factory: q = a_scale * pulse_height)
 
     static double FDC_DRIFT_SMEAR_NS;        // FDC:DRIFT_SMEAR_NS, Gaussian drift-time smear (ns) common to the wire and strip hits of one track in one chamber (0 = off)
+    static double FDC_FIT_SMEAR_NS;          // q7f FDC:FIT_SMEAR_NS: extra Gaussian drift-time smear (ns), fit stage: drawn after formation, never moves a hit across a time window (0 = off)
     static double FDC_CATHODE_SIGMA_SET;     // FDC:CATHODE_SIGMA, override of FDC_CATHODE_SIGMA in microns (< 0 = use CCDB)
     static double FDC_GAIN_SCALE;            // FDC:GAIN_SCALE, gas-gain factor applied to the strip charge q and the wire dE before the thresholds (1 = off)
     static double FDC_GAIN_PKG[4];           // FDC:GAIN_PKG1..4, extra gain factor per FDC package (modules 1-2, 3-4, 5-6, 7-8), times FDC_GAIN_SCALE (1 = off)
@@ -56,6 +57,40 @@ class fdc_config_t
 	// q5 item 5 (2026-11-23): FDC:STRIP_T0_PKG1..4 (ns, default 0): calibration residue of the strip times of the data REST the simulation is
 	// compared with, per package: subtracted from every strip time in q4 mode (data strips come earlier relative to the wire by this much)
 	static double FDC_STRIP_T0_PKG[4];
+	// q6 (rho0study-10-2026, 2026-11-27): FDC:FORM_EFF_TABLE = text table of the pseudo-point formation factor eff_data/eff_MC(doca, radius)
+	// of the run set, lines "F <rbin> <dbin> <factor>", rbin 0-19 = radius in 2.5 cm bins, dbin 0-24 = doca in 0.2 mm bins (# = comment);
+	// empty (default) = off. Each simulated track's crossing of a chamber (doca of its nearest wire from the anode truth hits, radius from its
+	// truth point in the chamber; tracks without a truth point there are left alone) is removed with probability 1 - min(factor, 1), by
+	// FDC:FORM_KILL = 1: dropping the track's hit on that nearest wire, 2: dropping the track's strip hits in the chamber (their charge
+	// still counts for the wire turn-on), 3: one of the two at random, the wire with probability FDC:FORM_KILL_WIREFRAC (default 0.5).
+	// q6p (2026-11-28): FDC:FORM_EFF_PARAMS = text table of the 14-parameter formation model (rho0study-10-2026 tables/fdc_formation_eff_14par.txt):
+	// lines "<run set> <run,run,...> a0 a1 b d50 w0 c kappa (data) a0 a1 b d50 w0 c kappa (mc)" (# = comment); the row whose run list holds the
+	// current run is used (no row = error). eff(d, r) = (a0 - a1 x - b d)/(1 + exp((d - d50 - c x)/w)), x = (r/50 cm)^2, w = sqrt(w0^2 + (kappa r)^2),
+	// d = doca in mm (clamped to 0-5), r in cm (clamped to 3.75-46.25); the crossing is kept with probability min(eff_data/eff_mc, 1), removed as for
+	// FDC:FORM_EFF_TABLE (FDC:FORM_KILL, FDC:FORM_KILL_WIREFRAC). Exclusive with FDC:FORM_EFF_TABLE.
+	static std::string FDC_FORM_EFF_PARAMS;
+	// q7 (2026-11-28): fit-stage hit properties. (1) late avalanche: with probability f(d) = FDC:LATE_FRAC0 + FDC:LATE_FRAC_EDGE exp((min(d, D0) - D0)/W)
+	// (d = the track's doca to its nearest wire in the chamber, mm; D0 = FDC:LATE_D0, W = FDC:LATE_W, mm) the track's common drift shift in the chamber
+	// (wire and strips alike) gets an extra delay drawn from Exp(FDC:LATE_TAU ns); off when LATE_TAU <= 0. (2) along-wire strip shift: one shift dy per
+	// track per chamber, Gaussian FDC:STRIP_YSHIFT_SIGMA (cm), with probability FDC:STRIP_YSHIFT_TAILFRAC Gaussian FDC:STRIP_YSHIFT_TAILSIGMA instead;
+	// applied to the track's strip charges by q_i -> q_i - delta (q_i+1 - q_i-1)/2, delta = +-0.966 dy / 0.5 cm (opposite in the two views, so the
+	// strip x is unchanged and y moves by dy); off when STRIP_YSHIFT_SIGMA <= 0.
+	static double FDC_LATE_FRAC0, FDC_LATE_FRAC_EDGE, FDC_LATE_D0, FDC_LATE_W, FDC_LATE_TAU;
+	// FDC:LATE_TAU_EDGE (ns, default 0 = same as LATE_TAU): delay scale of the edge component (probability FRAC_EDGE exp(...)); the bulk component
+	// (probability FRAC0) keeps LATE_TAU. Added 2026-11-28 after set B (the edge delays did not reach past the 170-190 ns acceptance cliff).
+	static double FDC_LATE_TAU_EDGE;
+	static double FDC_STRIP_YSHIFT_SIGMA, FDC_STRIP_YSHIFT_TAILFRAC, FDC_STRIP_YSHIFT_TAILSIGMA;
+	// FDC:STRIP_YSHIFT_VSIGN (default +1): relative sign of the strip-number shift in cathode plane 3 vs plane 1. +1 moves the strip position along the
+	// wire (y); -1 moves it across (x), as found in the 2026-11-28 test (mdx width 172 -> 266 um, along pull almost unchanged).
+	static double FDC_STRIP_YSHIFT_VSIGN;
+	double form_par[2][7];
+	bool form_p = false;
+	double form_factor(double d_mm, double r_cm) const;
+	static std::string FDC_FORM_EFF_TABLE;
+	static int FDC_FORM_KILL;
+	static double FDC_FORM_KILL_WIREFRAC;
+	double form_eff[20][25];
+	bool form = false;
 	std::vector<double> stt_lnA, stt_shift, stt_width;
 	// quantile form of the table (lines "Q <centre ADC> <q_0 .. q_N>" at p = i/N): the strip time added is drawn from the data's distribution
 	// by inverse CDF, the quantiles interpolated linearly in ln A between the bin centres (2026-11-23, to give the data's non-Gaussian tails)

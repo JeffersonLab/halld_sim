@@ -207,10 +207,32 @@ void MyProcessor::Init(void)
    for (int k = 0; k < 4; k++)
       app->SetDefaultParameter("FDC:STRIP_T0_PKG" + std::to_string(k + 1), fdc_config_t::FDC_STRIP_T0_PKG[k],
                                "q5: strip time residue of the data REST in this package (ns), subtracted from the strip times; needs FDC:Q4_TABLE");
+   app->SetDefaultParameter("FDC:FORM_EFF_TABLE", fdc_config_t::FDC_FORM_EFF_TABLE,
+                            "q6: text table of the pseudo-point formation factor eff_data/eff_MC(radius, doca) of the run set (see FDCSmearer.h);"
+                            " empty (default) = off");
+   app->SetDefaultParameter("FDC:FORM_EFF_PARAMS", fdc_config_t::FDC_FORM_EFF_PARAMS,
+                            "q6p: text table of the 14-parameter formation model per run set (see FDCSmearer.h); the row holding the run is used;"
+                            " empty (default) = off; exclusive with FDC:FORM_EFF_TABLE");
+   app->SetDefaultParameter("FDC:LATE_FRAC0", fdc_config_t::FDC_LATE_FRAC0, "q7: late-delay probability away from the cell edge (see FDCSmearer.h)");
+   app->SetDefaultParameter("FDC:LATE_FRAC_EDGE", fdc_config_t::FDC_LATE_FRAC_EDGE, "q7: extra late-delay probability at the cell edge, x exp((d - D0)/W)");
+   app->SetDefaultParameter("FDC:LATE_D0", fdc_config_t::FDC_LATE_D0, "q7: late delay edge position D0 (mm, default 4.7)");
+   app->SetDefaultParameter("FDC:LATE_W", fdc_config_t::FDC_LATE_W, "q7: late delay edge width W (mm, default 0.4)");
+   app->SetDefaultParameter("FDC:LATE_TAU_EDGE", fdc_config_t::FDC_LATE_TAU_EDGE, "q7: delay scale of the edge component (ns); <= 0 (default) = LATE_TAU");
+   app->SetDefaultParameter("FDC:LATE_TAU", fdc_config_t::FDC_LATE_TAU, "q7: late delay scale (ns, exponential); <= 0 (default) = off");
+   app->SetDefaultParameter("FDC:STRIP_YSHIFT_SIGMA", fdc_config_t::FDC_STRIP_YSHIFT_SIGMA, "q7: along-wire strip shift per track and chamber (cm, Gaussian); <= 0 (default) = off");
+   app->SetDefaultParameter("FDC:STRIP_YSHIFT_TAILFRAC", fdc_config_t::FDC_STRIP_YSHIFT_TAILFRAC, "q7: fraction of the along-wire shifts drawn from the tail Gaussian");
+   app->SetDefaultParameter("FDC:STRIP_YSHIFT_VSIGN", fdc_config_t::FDC_STRIP_YSHIFT_VSIGN, "q7: relative sign of the plane-3 strip shift (+1 = along the wire, default)");
+   app->SetDefaultParameter("FDC:STRIP_YSHIFT_TAILSIGMA", fdc_config_t::FDC_STRIP_YSHIFT_TAILSIGMA, "q7: sigma of the tail along-wire shifts (cm)");
+   app->SetDefaultParameter("FDC:FORM_KILL", fdc_config_t::FDC_FORM_KILL,
+                            "q6: how a crossing is removed: 1 = the track's nearest-wire hit, 2 = the track's strip hits, 3 = one of them at random");
+   app->SetDefaultParameter("FDC:FORM_KILL_WIREFRAC", fdc_config_t::FDC_FORM_KILL_WIREFRAC,
+                            "q6: with FDC:FORM_KILL = 3, probability that the nearest-wire hit (not the strips) is the one removed (default 0.5)");
    app->SetDefaultParameter("FDC:REST_ASCALE", fdc_config_t::FDC_REST_ASCALE,
                             "q4: > 0: FDC strip q = this x peakAmp after the random merge (a_scale of the data REST); <= 0 (default) = off");
    app->SetDefaultParameter("FDC:DRIFT_SMEAR_NS", fdc_config_t::FDC_DRIFT_SMEAR_NS,
                             "Gaussian drift-time smear in ns, common to the wire and strip hits of one track in one chamber; 0 = off");
+   app->SetDefaultParameter("FDC:FIT_SMEAR_NS", fdc_config_t::FDC_FIT_SMEAR_NS,
+                            "q7f: extra Gaussian drift-time smear in ns at the fit stage (after formation; conditioned on no hit crossing a time window); 0 = off");
    app->SetDefaultParameter("FDC:CATHODE_SIGMA", fdc_config_t::FDC_CATHODE_SIGMA_SET,
                             "FDC_CATHODE_SIGMA override in microns, sets the strip pedestal noise; < 0 = CCDB");
    app->SetDefaultParameter("FDC:GAIN_SCALE", fdc_config_t::FDC_GAIN_SCALE,

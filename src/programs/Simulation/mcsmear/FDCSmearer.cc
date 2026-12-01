@@ -7,9 +7,15 @@
 
 #include <sstream>
 #include <fstream>
+#include <set>
+#include <tuple>
+#include <cmath>
+#include <random>
+#include <vector>
 
 double fdc_config_t::FDC_CATHODE_SIGMA_SET(-1.);
 double fdc_config_t::FDC_DRIFT_SMEAR_NS(0.);
+double fdc_config_t::FDC_FIT_SMEAR_NS(0.);
 double fdc_config_t::FDC_GAIN_SCALE(1.);
 double fdc_config_t::FDC_GAIN_PKG[4] = {1., 1., 1., 1.};
 double fdc_config_t::FDC_DOCA_ATTEN(0.);
@@ -22,6 +28,12 @@ double fdc_config_t::FDC_PEAKAMP_ASCALE(-1.);
 std::string fdc_config_t::FDC_Q4_TABLE("");
 std::string fdc_config_t::FDC_STRIP_TIME_TABLE("");
 double fdc_config_t::FDC_STRIP_T0_PKG[4] = {0., 0., 0., 0.};
+std::string fdc_config_t::FDC_FORM_EFF_TABLE("");
+std::string fdc_config_t::FDC_FORM_EFF_PARAMS("");
+double fdc_config_t::FDC_LATE_FRAC0(0.), fdc_config_t::FDC_LATE_FRAC_EDGE(0.), fdc_config_t::FDC_LATE_D0(4.7), fdc_config_t::FDC_LATE_W(0.4), fdc_config_t::FDC_LATE_TAU(0.), fdc_config_t::FDC_LATE_TAU_EDGE(0.);
+double fdc_config_t::FDC_STRIP_YSHIFT_SIGMA(0.), fdc_config_t::FDC_STRIP_YSHIFT_TAILFRAC(0.), fdc_config_t::FDC_STRIP_YSHIFT_TAILSIGMA(0.), fdc_config_t::FDC_STRIP_YSHIFT_VSIGN(1.);
+int fdc_config_t::FDC_FORM_KILL(1);
+double fdc_config_t::FDC_FORM_KILL_WIREFRAC(0.5);
 double fdc_config_t::FDC_REST_ASCALE(-1.);
 
 //-----------
@@ -190,6 +202,60 @@ fdc_config_t::fdc_config_t(const std::shared_ptr<const JEvent>& event)
 	}
 	if (FDC_REST_ASCALE > 0)
 		jout << "FDC:REST_ASCALE = " << FDC_REST_ASCALE << ": strip q = this x peakAmp after the random-trigger merge" << jendl;
+	jout << "FDC q7f factorized fit stage: FDC:FIT_SMEAR_NS = " << FDC_FIT_SMEAR_NS << " ns (formation-stage DRIFT_SMEAR_NS = " << FDC_DRIFT_SMEAR_NS << " ns)" << jendl;
+	if (FDC_LATE_TAU > 0)
+		jout << "FDC q7 late delay: f(d) = " << FDC_LATE_FRAC0 << " + " << FDC_LATE_FRAC_EDGE << " exp((d - " << FDC_LATE_D0 << " mm)/" << FDC_LATE_W
+		     << " mm), tau " << FDC_LATE_TAU << " ns, edge tau " << ((FDC_LATE_TAU_EDGE > 0) ? FDC_LATE_TAU_EDGE : FDC_LATE_TAU) << " ns" << jendl;
+	if (FDC_STRIP_YSHIFT_SIGMA > 0)
+		jout << "FDC q7 along-wire strip shift: sigma " << FDC_STRIP_YSHIFT_SIGMA << " cm, tail fraction " << FDC_STRIP_YSHIFT_TAILFRAC
+		     << " sigma " << FDC_STRIP_YSHIFT_TAILSIGMA << " cm, plane-3 sign " << FDC_STRIP_YSHIFT_VSIGN << jendl;
+	// q6 formation factor table (FDC:FORM_EFF_TABLE): every (radius, doca) cell must be given
+	if (FDC_FORM_EFF_TABLE != "") {
+		std::ifstream ff(FDC_FORM_EFF_TABLE.c_str());
+		if (!ff) throw JException("FDC:FORM_EFF_TABLE " + FDC_FORM_EFF_TABLE + " cannot be opened");
+		for (int i = 0; i < 20; i++) for (int j = 0; j < 25; j++) form_eff[i][j] = -1.;
+		std::string line; int nl = 0; double sum = 0., fmin = 1e9;
+		while (std::getline(ff, line)) {
+			if (line.empty() || line[0] == '#') continue;
+			std::istringstream ls(line); std::string tag; int rb, db; double f;
+			if (!(ls >> tag >> rb >> db >> f) || tag != "F" || rb < 0 || rb > 19 || db < 0 || db > 24 || f < 0)
+				throw JException("FDC:FORM_EFF_TABLE " + FDC_FORM_EFF_TABLE + ": bad line: " + line);
+			form_eff[rb][db] = f; nl++; sum += std::min(f, 1.); fmin = std::min(fmin, f);
+		}
+		for (int i = 0; i < 20; i++) for (int j = 0; j < 25; j++) if (form_eff[i][j] < 0) throw JException("FDC:FORM_EFF_TABLE " + FDC_FORM_EFF_TABLE + ": missing cells");
+		if (FDC_FORM_KILL < 1 || FDC_FORM_KILL > 3) throw JException("FDC:FORM_KILL must be 1, 2 or 3");
+		if (FDC_FORM_KILL_WIREFRAC < 0 || FDC_FORM_KILL_WIREFRAC > 1) throw JException("FDC:FORM_KILL_WIREFRAC must be in 0-1");
+		form = true;
+		jout << "FDC q6 formation table " << FDC_FORM_EFF_TABLE << ": " << nl << " cells, mean min(factor,1) " << sum / nl << ", smallest " << fmin
+		     << ", FDC:FORM_KILL = " << FDC_FORM_KILL << ", wire fraction " << FDC_FORM_KILL_WIREFRAC << jendl;
+	}
+	// q6p: 14-parameter formation model (FDC:FORM_EFF_PARAMS), the row of the current run
+	if (FDC_FORM_EFF_PARAMS != "") {
+		if (FDC_FORM_EFF_TABLE != "") throw JException("FDC:FORM_EFF_PARAMS and FDC:FORM_EFF_TABLE cannot both be given");
+		if (FDC_FORM_KILL < 1 || FDC_FORM_KILL > 3) throw JException("FDC:FORM_KILL must be 1, 2 or 3");
+		if (FDC_FORM_KILL_WIREFRAC < 0 || FDC_FORM_KILL_WIREFRAC > 1) throw JException("FDC:FORM_KILL_WIREFRAC must be in 0-1");
+		std::ifstream pf(FDC_FORM_EFF_PARAMS.c_str());
+		if (!pf) throw JException("FDC:FORM_EFF_PARAMS " + FDC_FORM_EFF_PARAMS + " cannot be opened");
+		int run = event->GetRunNumber(); std::string line, setname; int nfound = 0;
+		while (std::getline(pf, line)) {
+			if (line.empty() || line[0] == '#') continue;
+			std::istringstream ls(line); std::string name, runs; double v[14];
+			if (!(ls >> name >> runs)) throw JException("FDC:FORM_EFF_PARAMS " + FDC_FORM_EFF_PARAMS + ": bad line: " + line);
+			for (int i = 0; i < 14; i++) if (!(ls >> v[i])) throw JException("FDC:FORM_EFF_PARAMS " + FDC_FORM_EFF_PARAMS + ": fewer than 14 numbers: " + line);
+			std::istringstream rs(runs); std::string tok; bool has = false;
+			while (std::getline(rs, tok, ',')) if (!tok.empty() && std::stoi(tok) == run) has = true;
+			if (!has) continue;
+			nfound++; setname = name;
+			for (int i = 0; i < 7; i++) { form_par[0][i] = v[i]; form_par[1][i] = v[7 + i]; }
+		}
+		if (nfound != 1) throw JException("FDC:FORM_EFF_PARAMS " + FDC_FORM_EFF_PARAMS + ": run " + std::to_string(run) + " found in " + std::to_string(nfound) + " rows (need exactly 1)");
+		form = true; form_p = true;
+		std::ostringstream os; os.precision(5);
+		for (int k = 0; k < 2; k++) { os << (k ? " | mc" : "data"); for (int i = 0; i < 7; i++) os << " " << form_par[k][i]; }
+		jout << "FDC q6p formation parameters " << FDC_FORM_EFF_PARAMS << ": run " << run << " -> run set " << setname << ": " << os.str()
+		     << "; factor at d = 4.4 mm, r = 6.25 cm: " << form_factor(4.4, 6.25) << ", r = 41.25 cm: " << form_factor(4.4, 41.25)
+		     << ", FDC:FORM_KILL = " << FDC_FORM_KILL << ", wire fraction " << FDC_FORM_KILL_WIREFRAC << jendl;
+	}
 
 }
 
@@ -197,9 +263,22 @@ fdc_config_t::fdc_config_t(const std::shared_ptr<const JEvent>& event)
 //-----------
 // SmearEvent
 //-----------
+double fdc_config_t::form_factor(double d_mm, double r_cm) const
+{
+	// q6p: min(eff_data / eff_mc, 1) of the 14-parameter model (see FDCSmearer.h)
+	double d = std::min(std::max(d_mm, 0.), 5.), r = std::min(std::max(r_cm, 3.75), 46.25), x = (r / 50.) * (r / 50.), e[2];
+	for (int k = 0; k < 2; k++) {
+		const double *p = form_par[k]; double w = sqrt(p[4] * p[4] + (p[6] * r) * (p[6] * r));
+		e[k] = (p[0] - p[1] * x - p[2] * d) / (1. + exp((d - p[3] - p[5] * x) / w));
+	}
+	if (e[1] <= 1e-6) return 1.;
+	return std::min(std::max(e[0] / e[1], 0.), 1.);
+}
+
 void FDCSmearer::SmearEvent(hddm_s::HDDM *record)
 {
    double t_max = config->TRIGGER_LOOKBACK_TIME + fdc_config->FDC_TIME_WINDOW;
+   const uint64_t q7_evno = record->getPhysicsEvent().getEventNo();   // q7f: seed of the fit-stage random stream
    double threshold = fdc_config->FDC_THRESHOLD_FACTOR * fdc_config->FDC_PED_NOISE; // for sparsification
    if (fdc_config->FDC_STRIP_THR_SET >= 0) threshold = fdc_config->FDC_STRIP_THR_SET;
    double wire_thr_kev = (fdc_config->FDC_WIRE_THR_KEV_SET >= 0) ? fdc_config->FDC_WIRE_THR_KEV_SET : fdc_config->FDC_THRESH_KEV;
@@ -214,17 +293,81 @@ void FDCSmearer::SmearEvent(hddm_s::HDDM *record)
       if (q4) gain = 1.;   // q4: the gain is per strip, in the table (ADC per pC)
       // q4: strip ADC summed per track on each cathode of this chamber ([0] plane 1, [1] plane 3), for the wire turn-on
       std::map<int, std::pair<double, double> > q4_qsum;
+      // q6: formation factor, per simulated track in this chamber (FDC:FORM_EFF_TABLE, FDC:FORM_KILL)
+      std::set<int> kill_wire, kill_strip; std::map<int, std::pair<double, int> > nearest;   // itrack -> (doca cm, nearest wire)
+      if (fdc_config->form) {
+         hddm_s::FdcAnodeWireList aw0 = iter->getFdcAnodeWires();
+         for (auto aw = aw0.begin(); aw != aw0.end(); ++aw) {
+            hddm_s::FdcAnodeTruthHitList th = aw->getFdcAnodeTruthHits();
+            for (auto at = th.begin(); at != th.end(); ++at) {
+               int it = at->getItrack(); if (it < 0) continue;
+               auto f = nearest.find(it);
+               if (f == nearest.end() || at->getD() < f->second.first) nearest[it] = std::make_pair((double)at->getD(), aw->getWire());
+            }
+         }
+         std::map<int, double> rad; hddm_s::FdcTruthPointList tp = iter->getFdcTruthPoints();
+         for (auto p = tp.begin(); p != tp.end(); ++p)
+            if (!rad.count(p->getTrack())) rad[p->getTrack()] = sqrt(p->getX() * p->getX() + p->getY() * p->getY());
+         for (auto &n : nearest) {
+            auto r = rad.find(n.first); if (r == rad.end()) continue;
+            int rb = int(r->second / 2.5); if (rb < 0) rb = 0; if (rb > 19) rb = 19;
+            int db = int(n.second.first / 0.02); if (db < 0) db = 0; if (db > 24) db = 24;
+            double keep = fdc_config->form_p ? fdc_config->form_factor(10. * n.second.first, r->second) : std::min(1., fdc_config->form_eff[rb][db]);
+            if (gDRandom.Rndm() >= keep) {
+               int mode = fdc_config_t::FDC_FORM_KILL; if (mode == 3) mode = (gDRandom.Rndm() < fdc_config_t::FDC_FORM_KILL_WIREFRAC) ? 1 : 2;
+               if (mode == 1) kill_wire.insert(n.first); else kill_strip.insert(n.first);
+            }
+         }
+      }
 
       // drift-time fluctuation common to the wire hit and the strip hits induced by the same track in this chamber
       // (the strips see the charge induced by the wire avalanche, so the drift delay is the same for both); one shift per itrack
       std::map<int, double> drift_shift_ns;
-      auto drift_shift = [&](int itrack) {
+      // q7: the track's doca to its nearest wire in this chamber (cm), from the anode truth hits, for the late delay
+      std::map<int, double> q7_dmin;
+      if (fdc_config_t::FDC_LATE_TAU > 0) {
+         hddm_s::FdcAnodeWireList aw7 = iter->getFdcAnodeWires();
+         for (auto aw = aw7.begin(); aw != aw7.end(); ++aw) {
+            hddm_s::FdcAnodeTruthHitList th = aw->getFdcAnodeTruthHits();
+            for (auto at = th.begin(); at != th.end(); ++at) {
+               auto f = q7_dmin.find(at->getItrack());
+               if (f == q7_dmin.end() || at->getD() < f->second) q7_dmin[at->getItrack()] = at->getD();
+            }
+         }
+      }
+      auto drift_shift = [&](int itrack) {   // q6 formation-stage drift smear (FDC:DRIFT_SMEAR_NS), exactly as in q6: applied before the windows
          if (!config->SMEAR_HITS || fdc_config->FDC_DRIFT_SMEAR_NS <= 0) return 0.;
          auto it = drift_shift_ns.find(itrack);
          if (it == drift_shift_ns.end())
             it = drift_shift_ns.emplace(itrack, gDRandom.SampleGaussian(fdc_config->FDC_DRIFT_SMEAR_NS)).first;
          return it->second;
       };
+      // q7f (2026-11-28, factorized q7): fit-stage knobs act only on hits whose formation is already decided. Own random stream per event and
+      // chamber (so every q6 draw, and therefore which hits form, is unchanged); the fit-stage time shift of a track in this chamber (extra drift
+      // smear FDC:FIT_SMEAR_NS + late delay) is common to its wire and strips and is drawn conditioned on none of its formed hits crossing a
+      // time window (rejection sampling); the along-wire strip shift changes the recorded strip charges only, thresholds and the wire turn-on use
+      // the unshifted charges.
+      std::mt19937_64 rng7(0x9E3779B97F4A7C15ULL ^ (q7_evno * 1000003ULL + 97ULL * (uint64_t)iter->getModule() + (uint64_t)iter->getLayer()));
+      std::uniform_real_distribution<double> u7(0., 1.); std::normal_distribution<double> n7(0., 1.);
+      const bool q7shift = config->SMEAR_HITS && (fdc_config_t::FDC_FIT_SMEAR_NS > 0 || fdc_config_t::FDC_LATE_TAU > 0);
+      auto fit_shift_draw = [&](int itrack) {
+         double sh = (fdc_config_t::FDC_FIT_SMEAR_NS > 0) ? fdc_config_t::FDC_FIT_SMEAR_NS * n7(rng7) : 0.;
+         if (fdc_config_t::FDC_LATE_TAU > 0) {
+            auto dm = q7_dmin.find(itrack);
+            if (dm != q7_dmin.end()) {
+               double d = std::min(10. * dm->second, fdc_config_t::FDC_LATE_D0);
+               double fe = fdc_config_t::FDC_LATE_FRAC_EDGE * exp((d - fdc_config_t::FDC_LATE_D0) / fdc_config_t::FDC_LATE_W);
+               double te = (fdc_config_t::FDC_LATE_TAU_EDGE > 0) ? fdc_config_t::FDC_LATE_TAU_EDGE : fdc_config_t::FDC_LATE_TAU;
+               double u = u7(rng7);
+               if (u < fdc_config_t::FDC_LATE_FRAC0) sh += -fdc_config_t::FDC_LATE_TAU * log(1. - u7(rng7));
+               else if (u < fdc_config_t::FDC_LATE_FRAC0 + fe) sh += -te * log(1. - u7(rng7));
+            }
+         }
+         return sh;
+      };
+      struct q7_ps { hddm_s::FdcCathodeStripList::iterator s; double q, t, amp; bool dig; int it; };   // formed strip hit, recorded charge, unshifted time
+      struct q7_pw { hddm_s::FdcAnodeWireList::iterator w; double t, dE; int it; };                    // formed wire hit, unshifted time
+      std::vector<q7_ps> q7_pend_s; std::vector<q7_pw> q7_pend_w;
 
       // signal attenuation vs the track's doca to its wire in this chamber (charge lost at the cell edge), per itrack, from the anode truth hits
       std::map<int, double> atten;
@@ -253,6 +396,29 @@ void FDCSmearer::SmearEvent(hddm_s::HDDM *record)
          return it->second;
       };
 
+      // q7: along-wire strip shift, one dy per track in this chamber, applied by moving charge between neighbouring strips of the track
+      std::map<std::tuple<int, int, int>, double> q7_qraw, q7_scale;   // (plane, strip, itrack) -> truth charge, charge scale factor
+      if (fdc_config_t::FDC_STRIP_YSHIFT_SIGMA > 0 && config->SMEAR_HITS) {
+         hddm_s::FdcCathodeStripList st7 = iter->getFdcCathodeStrips();
+         for (auto s7 = st7.begin(); s7 != st7.end(); ++s7) {
+            hddm_s::FdcCathodeTruthHitList th7 = s7->getFdcCathodeTruthHits();
+            for (auto t7 = th7.begin(); t7 != th7.end(); ++t7) q7_qraw[std::make_tuple(s7->getPlane(), s7->getStrip(), t7->getItrack())] += t7->getQ();
+         }
+         std::map<int, double> dy;
+         for (auto &e : q7_qraw) {
+            int pl = std::get<0>(e.first), s = std::get<1>(e.first), it = std::get<2>(e.first);
+            if (!dy.count(it)) {
+               bool tail = fdc_config_t::FDC_STRIP_YSHIFT_TAILFRAC > 0 && u7(rng7) < fdc_config_t::FDC_STRIP_YSHIFT_TAILFRAC;
+               dy[it] = (tail ? fdc_config_t::FDC_STRIP_YSHIFT_TAILSIGMA : fdc_config_t::FDC_STRIP_YSHIFT_SIGMA) * n7(rng7);
+            }
+            double delta = (pl == 3 ? fdc_config_t::FDC_STRIP_YSHIFT_VSIGN : 1.) * 0.966 * dy[it] / 0.5;
+            auto qn = [&](int ds) { auto f = q7_qraw.find(std::make_tuple(pl, s + ds, it)); return f == q7_qraw.end() ? 0. : f->second; };
+            double q0 = e.second, q1 = std::max(0., q0 - delta * (qn(1) - qn(-1)) / 2.);
+            q7_scale[e.first] = (q0 > 0) ? q1 / q0 : 1.;
+         }
+      }
+      auto q7_sc = [&](int pl, int s, int it) { auto f = q7_scale.find(std::make_tuple(pl, s, it)); return f == q7_scale.end() ? 1. : f->second; };
+
       // Add pedestal noise to strip charge data
       hddm_s::FdcCathodeStripList strips = iter->getFdcCathodeStrips();
       hddm_s::FdcCathodeStripList::iterator siter;
@@ -268,7 +434,9 @@ void FDCSmearer::SmearEvent(hddm_s::HDDM *record)
                   && !gDRandom.DecideToAcceptHit(fdc_config->GetEfficiencyCorrectionFactor(siter)))
               	continue;
           
-            double q = titer->getQ() * gain * atten_of_track(titer->getItrack()) * fluct_of_track(titer->getItrack());
+            double qsig = titer->getQ() * gain * atten_of_track(titer->getItrack()) * fluct_of_track(titer->getItrack());
+            double dq7 = qsig * (q7_sc(siter->getPlane(), siter->getStrip(), titer->getItrack()) - 1.);   // q7f: strip-shift change, recorded only
+            double q = qsig;
             double t = titer->getT() + drift_shift(titer->getItrack());
           	if(config->SMEAR_HITS) {
              	q += gDRandom.SampleGaussian(fdc_config->FDC_PED_NOISE);
@@ -288,11 +456,12 @@ void FDCSmearer::SmearEvent(hddm_s::HDDM *record)
                t -= fdc_config_t::FDC_STRIP_T0_PKG[(cp - 1) / 12];   // q5 item 5: strip time residue of the data REST, per package
                if (adc < fdc_config->q4_thr[cp-1][s-1] || t <= config->TRIGGER_LOOKBACK_TIME || t >= t_max)
                   continue;
-               hddm_s::FdcCathodeHitList hits = siter->addFdcCathodeHits();
-               hits().setQ(q);
-               hits().setT(t);
-               hddm_s::FdcDigihitList digihit = hits().addFdcDigihits();
-               digihit().setPeakAmp(adc);
+               if (kill_strip.count(titer->getItrack())) {   // q6: strip hit dropped, its charge still counts for the wire turn-on
+                  auto &qk = q4_qsum[titer->getItrack()];
+                  if (siter->getPlane() == 3) qk.second += adc; else qk.first += adc;
+                  continue;
+               }
+               q7_pend_s.push_back({siter, q + dq7, t, fdc_config->q4_gain[cp-1][s-1] * (q + dq7), true, titer->getItrack()});   // q7f: written after the shift draw
                auto &qs = q4_qsum[titer->getItrack()];
                if (siter->getPlane() == 3) qs.second += adc; else qs.first += adc;
                continue;
@@ -301,16 +470,12 @@ void FDCSmearer::SmearEvent(hddm_s::HDDM *record)
             if (fdc_config->FDC_ADC_ASCALE > 0
                   && q / fdc_config->FDC_ADC_ASCALE < fdc_config->GetRawAmpThreshold(siter))
                continue;
+            if (kill_strip.count(titer->getItrack())) continue;   // q6
             if (q > threshold && t > config->TRIGGER_LOOKBACK_TIME && t < t_max) {
-               hddm_s::FdcCathodeHitList hits = siter->addFdcCathodeHits();
-               hits().setQ(q);
-               hits().setT(t);
-               // strip peak amplitude on the data scale, read by DEventSourceHDDM as DFDCHit::pulse_height
-               if (fdc_config->FDC_ADC_ASCALE > 0) {
-                  hddm_s::FdcDigihitList digihit = hits().addFdcDigihits();
-                  digihit().setPeakAmp(q / ((fdc_config->FDC_PEAKAMP_ASCALE > 0)? fdc_config->FDC_PEAKAMP_ASCALE
-                                                                                : fdc_config->FDC_ADC_ASCALE));
-               }
+               // strip peak amplitude on the data scale, read by DEventSourceHDDM as DFDCHit::pulse_height (q7f: written after the shift draw)
+               double qr = q + dq7;
+               q7_pend_s.push_back({siter, qr, t, (fdc_config->FDC_ADC_ASCALE > 0) ? qr / ((fdc_config->FDC_PEAKAMP_ASCALE > 0)? fdc_config->FDC_PEAKAMP_ASCALE
+                                                                                : fdc_config->FDC_ADC_ASCALE) : 0., fdc_config->FDC_ADC_ASCALE > 0, titer->getItrack()});
             }
          }
 
@@ -327,6 +492,7 @@ void FDCSmearer::SmearEvent(hddm_s::HDDM *record)
          hddm_s::FdcAnodeTruthHitList thits = witer->getFdcAnodeTruthHits();
          hddm_s::FdcAnodeTruthHitList::iterator titer;
          for (titer = thits.begin(); titer != thits.end(); ++titer) {
+            if (kill_wire.count(titer->getItrack()) && nearest[titer->getItrack()].second == witer->getWire()) continue;   // q6
             // anode discriminator threshold, applied to the energy deposited on the wire
             // (dE in GeV, summed by hdgeant4 over the track segments it combined into this hit)
             double att = (fdc_config->FDC_DOCA_ATTEN > 0) ? atten_of_doca(titer->getD()) : 1.;
@@ -350,15 +516,40 @@ void FDCSmearer::SmearEvent(hddm_s::HDDM *record)
           	if(config->SMEAR_HITS) {
                t += gDRandom.SampleGaussian(fdc_config->FDC_TDRIFT_SIGMA)*1.0e9;
             }
-            if (t > config->TRIGGER_LOOKBACK_TIME && t < t_max) {
-               hddm_s::FdcAnodeHitList hits = witer->addFdcAnodeHits();
-               hits().setT(t);
-               hits().setDE(titer->getDE());
-            }
+            if (t > config->TRIGGER_LOOKBACK_TIME && t < t_max)
+               q7_pend_w.push_back({witer, t, titer->getDE(), titer->getItrack()});   // q7f: written after the shift draw
          }
 
          if (config->DROP_TRUTH_HITS)
             witer->deleteFdcAnodeTruthHits();
+      }
+      // q7f: fit-stage shift per track, conditioned on no formed hit of the track crossing a window, then the formed hits are written
+      std::map<int, std::pair<double, double> > q7_tr;   // itrack -> (earliest, latest) unshifted time of its formed hits in this chamber
+      auto q7_span = [&](int it, double t) { auto f = q7_tr.find(it); if (f == q7_tr.end()) q7_tr[it] = std::make_pair(t, t);
+                                             else { f->second.first = std::min(f->second.first, t); f->second.second = std::max(f->second.second, t); } };
+      for (auto &h : q7_pend_s) q7_span(h.it, h.t);
+      for (auto &h : q7_pend_w) q7_span(h.it, h.t);
+      std::map<int, double> q7_sh;
+      for (auto &tr : q7_tr) {
+         double sh = 0.;
+         if (q7shift) {
+            double lo = config->TRIGGER_LOOKBACK_TIME - tr.second.first, hi = t_max - tr.second.second;   // allowed: lo < sh < hi
+            int k = 0;
+            for (; k < 1000; k++) { sh = fit_shift_draw(tr.first); if (sh > lo && sh < hi) break; }
+            if (k == 1000) sh = 0.;
+         }
+         q7_sh[tr.first] = sh;
+      }
+      for (auto &h : q7_pend_s) {
+         hddm_s::FdcCathodeHitList hits = h.s->addFdcCathodeHits();
+         hits().setQ(h.q);
+         hits().setT(h.t + q7_sh[h.it]);
+         if (h.dig) { hddm_s::FdcDigihitList digihit = hits().addFdcDigihits(); digihit().setPeakAmp(h.amp); }
+      }
+      for (auto &h : q7_pend_w) {
+         hddm_s::FdcAnodeHitList hits = h.w->addFdcAnodeHits();
+         hits().setT(h.t + q7_sh[h.it]);
+         hits().setDE(h.dE);
       }
       if (config->DROP_TRUTH_HITS)
          iter->deleteFdcTruthPoints();
