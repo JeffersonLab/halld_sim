@@ -8,6 +8,8 @@
 #define _HDDM_S_MERGER_H_
 
 #include <HDDM/hddm_s.hpp>
+#include <map>
+#include <string>
 
 namespace hddm_s_merger {
    // run number currently loaded in config
@@ -169,6 +171,14 @@ namespace hddm_s_merger {
    void set_fmwpc_min_delta_t_ns(double dt_ns);
 
    void truncate_hits(hddm_s::HDDM &record);
+
+   // Background (random-trigger) hits whose time is not finite, e.g. the NaN
+   // ECAL times of some 2025-01 random-trigger files: they are merged as they
+   // are (the data reconstructed with the same release keep them too), but
+   // counted per hit list so that mcsmear can warn about them.
+   void count_nonfinite_time(double t, const char *hitlist);
+   long get_nonfinite_times_this_thread();
+   std::map<std::string, long> get_nonfinite_time_counts();
    void truncate_cdc_hits(hddm_s::CdcStrawHitList &hits);
    void truncate_fdc_wire_hits(hddm_s::FdcAnodeHitList &hits);
    void truncate_fdc_strip_hits(hddm_s::FdcCathodeHitList &hits);
