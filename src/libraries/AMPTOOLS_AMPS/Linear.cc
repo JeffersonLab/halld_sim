@@ -10,43 +10,33 @@
 // this amplitude returns a function that is linear in
 // invariant mass and has a constant phase.  It takes
 // the form of e^(i*phi) ( a + b*M ), where M is an
-// invaraiant mass and phi, a, and b, are all real
-// numbers -- the computation below is equivalent but
-// done in terms of real and imaginary parts
+// invariant mass and phi, a, and b, are all real
+// numbers -- an equivalent formulation in the form of 
+// A e^(i*phi) ( 1 + s*M ) is also useful, and the
+// two can be toggled between using the keywords
+// 'MagPhi' or 'SSP' (scale/slope/phase)
 
 Linear::Linear( const vector< string >& args ) :
 UserAmplitude< Linear >( args )
 {
-  assert( args.size() == 5 );
+  assert( args.size() == 6 );
   
   m_daughters = pair< string, string >( args[0], args[1] );
 
-  m_scale = AmpParameter( args[2] );
-  m_slope = AmpParameter( args[3] );
-  m_phase = AmpParameter( args[4] );
+  m_par0 = AmpParameter( args[2] ); // a or A
+  m_par1 = AmpParameter( args[3] ); // b or s
+  m_par2 = AmpParameter( args[4] ); // phi
 
-  registerParameter( m_scale );
-  registerParameter( m_slope );
-  registerParameter( m_phase );
+  if( args[5] == "MagPhi" )
+    m_represMagPhi = true;
+  else if( args[5] =="SSP" )
+    m_represMagPhi = false;
+  else
+    cout << "ERROR: " << args[5] << " is not a defined mode for the Linear amplitude class! Choose 'MagPhi' or 'SSP' (scale/slope/phase) instead" << endl;
 
-
-/*
-  m_mag_p0 = AmpParameter( args[2] );
-  m_mag_p1 = AmpParameter( args[3] );
-  m_phi_p0 = AmpParameter( args[4] );
-
-  registerParameter( m_mag_p0 );
-  registerParameter( m_mag_p1 );
-  registerParameter( m_phi_p0 );
-
-  m_real_p0 = AmpParameter( args[2] );
-  m_real_p1 = AmpParameter( args[3] );
-  m_imag_p0 = AmpParameter( args[4] );
-
-  registerParameter( m_real_p0 );
-  registerParameter( m_real_p1 );
-  registerParameter( m_imag_p0 );
-*/
+  registerParameter( m_par0 );
+  registerParameter( m_par1 );
+  registerParameter( m_par2 );
 }
 
 complex< GDouble >
@@ -54,13 +44,18 @@ Linear::calcAmplitude( GDouble** pKin, GDouble* userVars ) const
 {
   GDouble mass = userVars[kMass];
 
-  double real_tot = m_scale * cos( m_phase ) * ( 1 + m_slope * mass );
-  double imag_tot = m_scale * sin( m_phase ) * ( 1 + m_slope * mass );
+  double real_tot;
+  double imag_tot;
 
-/*
-  double real_tot = m_real_p0 + m_real_p1 * mass;
-  double imag_tot = m_imag_p0 + m_imag_p1 * mass;
-*/
+  if( m_represMagPhi ){
+    real_tot = cos( m_par2 ) * ( m_par0 + m_par1 * mass );
+    imag_tot = sin( m_par2 ) * ( m_par0 + m_par1 * mass );
+  }
+  else{
+    real_tot = m_par0 * cos( m_par2 ) * ( 1 + m_par1 * mass );
+    imag_tot = m_par0 * sin( m_par2 ) * ( 1 + m_par1 * mass );
+  }
+
   complex< GDouble > ans( real_tot, imag_tot );
   return ans;
 }
@@ -94,14 +89,13 @@ void Linear::calcUserVars( GDouble** pKin, GDouble* userVars ) const
 void
 Linear::updatePar( const AmpParameter& par )
 {
-//  m_imag_p1 = m_real_p1 * m_imag_p0 / m_real_p0;
 }
 
 
 #ifdef GPU_ACCELERATION
 void
 Linear::launchGPUKernel( dim3 dimGrid, dim3 dimBlock, GPU_AMP_PROTO ) const {
-  
+  // TODO: update GPU to reflect current formulations
   GPULinear_exec( dimGrid,  dimBlock, GPU_AMP_ARGS,
                   m_real_p0, m_real_p1, m_imag_p0, m_imag_p1 );
 
