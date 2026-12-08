@@ -204,7 +204,7 @@ int main( int argc, char* argv[] ){
 	pTypes.push_back( Pb208 );     // use lead instead of Sn116 since it is defined in particle list.
 	
 	HDDMDataWriter* hddmOut = NULL;
-	if( hddmname.size() != 0 ) hddmOut = new HDDMDataWriter( hddmname, runNum );
+	if( hddmname.size() != 0 ) hddmOut = new HDDMDataWriter( hddmname, runNum, 0, 1, true );
 	ROOTDataWriter rootOut( outname );
 	
 	TFile* diagOut = new TFile( "gen_2pi_primakoff_diagnostic.root", "recreate" );
