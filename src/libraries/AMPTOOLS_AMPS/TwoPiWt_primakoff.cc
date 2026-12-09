@@ -155,7 +155,9 @@ Double_t sigmat_func (Double_t *x, Double_t *par){
     
     Double_t m1 = 0;      // mass of photon, incident beam
     // Double_t m2 = 108.*0.931494;    // mass of 116Sn, target
-    Double_t m2 = 208.*0.931494;    // use Pb mass because it is in the particle list
+    // Double_t m2 = 208.*0.931494;    // use Pb mass because it is not in the particle list; gives 193.75075
+    Double_t m2 = ParticleMass(Pb208);    // this gives the mass of 193.729 
+    // Double_t m2 = 193.688;    // use mass of 193.688 PDG type 1000822080 to avoid error messages from hdgeant4
     Double_t m3 = Wpipi;   // mass of 2pi system, scattered system
     Double_t m4 = m2;     // recoil target
     

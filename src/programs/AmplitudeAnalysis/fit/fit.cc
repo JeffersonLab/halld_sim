@@ -25,6 +25,7 @@
 #include "AMPTOOLS_AMPS/TwoPiAngles_Delta_DoubleSDMEs.h"
 #include "AMPTOOLS_AMPS/TwoPiAngles_Delta_factorized.h"
 #include "AMPTOOLS_AMPS/TwoPiWt_primakoff.h"
+#include "AMPTOOLS_AMPS/TwoPiPS_sigma.h"
 #include "AMPTOOLS_AMPS/TwoPiWt_sigma.h"
 #include "AMPTOOLS_AMPS/TwoPiW_brokenetas.h"
 #include "AMPTOOLS_AMPS/TwoPiW_emptytgt.h"
@@ -571,6 +572,7 @@ int main( int argc, char* argv[] ){
    AmpToolsInterface::registerAmplitude( TwoPiAngles_amp() );
    AmpToolsInterface::registerAmplitude( TwoPiAngles_primakoff() );
    AmpToolsInterface::registerAmplitude( TwoPiWt_primakoff() );
+   AmpToolsInterface::registerAmplitude( TwoPiPS_sigma() );
    AmpToolsInterface::registerAmplitude( TwoPiWt_sigma() );
    AmpToolsInterface::registerAmplitude( TwoPiW_brokenetas() );
    AmpToolsInterface::registerAmplitude( TwoPiW_emptytgt() );

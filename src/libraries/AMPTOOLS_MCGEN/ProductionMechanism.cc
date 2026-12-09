@@ -24,7 +24,9 @@ m_seed( seed ),
 m_lastWeight( 1. )
 {	
   // kMZ = 108.;      //  mass of Sn116 
-  kMZ = 208.*0.931494;      //  use mass of Pb as it is in the particle table
+  // kMZ = 208.*0.931494;      //  use mass of Pb as it is in the particle table
+  kMZ = ParticleMass(Pb208);      //  use mass of Pb as it is in the particle table
+
     
   isBaryonResonance = false;
 

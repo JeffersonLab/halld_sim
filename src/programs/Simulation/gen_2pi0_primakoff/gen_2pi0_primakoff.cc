@@ -19,6 +19,7 @@
 #include "AMPTOOLS_AMPS/TwoPiAngles_primakoff.h"
 #include "AMPTOOLS_AMPS/TwoPiWt_primakoff.h"
 #include "AMPTOOLS_AMPS/TwoPiWt_sigma.h"
+#include "AMPTOOLS_AMPS/TwoPiPS_sigma.h"
 #include "AMPTOOLS_AMPS/TwoPitdist.h"
 #include "AMPTOOLS_AMPS/TwoPiNC_tdist.h"
 #include "AMPTOOLS_AMPS/BreitWigner.h"
@@ -148,6 +149,7 @@ int main( int argc, char* argv[] ){
 	AmpToolsInterface::registerAmplitude( TwoPiAngles_primakoff() );
 	AmpToolsInterface::registerAmplitude( TwoPiWt_primakoff() );
 	AmpToolsInterface::registerAmplitude( TwoPiWt_sigma() );
+	AmpToolsInterface::registerAmplitude( TwoPiPS_sigma() );
 	AmpToolsInterface::registerAmplitude( TwoPitdist() );
 	AmpToolsInterface::registerAmplitude( TwoPiNC_tdist() );
 	AmpToolsInterface::registerAmplitude( BreitWigner() );

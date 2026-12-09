@@ -26,9 +26,9 @@ GammaZToXYZ::GammaZToXYZ( float lowMassXY, float highMassXY,
 
 m_prodMech( ProductionMechanism::kZ, type, Bslope), // last arg is t dependence. Use value that is lower than any expected for reactions of interest. Elton 10/9/18
 // m_target( 0, 0, 0, 108.),    // use mass of Tin
-// m_target( 0, 0, 0, 208.*0.931494),    // use mass of Pb since it is defined in particle tables.
-// m_target( 0, 0, 0,ParticleMass(Pb208) ),    // this gives the mass of 193.729 
-m_target( 0, 0, 0,193.688),    // use mass of 193.688 PDG type 1000822080 to avoid error messages from hdgeant4
+// m_target( 0, 0, 0, 208.*0.931494),    // use mass of Pb since it is not defined in particle tables. gives 193.75075
+m_target( 0, 0, 0,ParticleMass(Pb208) ),    // this gives the mass of 193.729 
+// m_target( 0, 0, 0,193.688),    // use mass of 193.688 PDG type 1000822080 to avoid error messages from hdgeant4
 m_childMass( 0 ) {
 
   m_childMass.push_back( massX );
