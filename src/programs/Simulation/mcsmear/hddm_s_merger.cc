@@ -20,6 +20,10 @@
 //    subsequent analysis.
 
 #include <iostream>
+#include <cmath>
+#include <map>
+#include <mutex>
+#include <string>
 #include <hddm_s_merger.h>
 #include <mcsmear_config.h>
 
@@ -611,6 +615,27 @@ namespace hddm_s_merger {
    double get_fmwpc_min_delta_t_ns() {
       return fmwpc_min_delta_t_ns;
    }
+
+   static std::mutex nonfinite_mutex;
+   static std::map<std::string, long> nonfinite_counts;
+   static thread_local long nonfinite_this_thread(0);
+
+   void count_nonfinite_time(double t, const char *hitlist) {
+      if (std::isfinite(t))
+         return;
+      ++nonfinite_this_thread;
+      std::lock_guard<std::mutex> lock(nonfinite_mutex);
+      ++nonfinite_counts[hitlist];
+   }
+
+   long get_nonfinite_times_this_thread() {
+      return nonfinite_this_thread;
+   }
+
+   std::map<std::string, long> get_nonfinite_time_counts() {
+      std::lock_guard<std::mutex> lock(nonfinite_mutex);
+      return nonfinite_counts;
+   }
 }
 
 hddm_s::HDDM &operator+=(hddm_s::HDDM &dst, hddm_s::HDDM &src)
@@ -741,6 +766,7 @@ hddm_s::CdcStrawHitList &operator+=(hddm_s::CdcStrawHitList &dst,
 
      
    double t = iter_firsthit->getT() + t_shift_ns;
+   hddm_s_merger::count_nonfinite_time(t, "CdcStrawHit");
 
    if (t > cdc_readout_window_ns) return dst;       // new hit is too late, don't use it.
 
@@ -896,6 +922,7 @@ hddm_s::FdcAnodeHitList &operator+=(hddm_s::FdcAnodeHitList &dst,
    hddm_s::FdcAnodeHitList::iterator iter;
    for (iter = src.begin(); iter != src.end(); ++iter) {
       double t = iter->getT() + t_shift_ns;
+      hddm_s_merger::count_nonfinite_time(t, "FdcAnodeHit");
       double dt = fdc_wires_min_delta_t_ns;
       double newDE = iter->getDE();
       while (iord > 0 && dst(iord).getT() > t)
@@ -987,6 +1014,7 @@ hddm_s::FdcCathodeHitList &operator+=(hddm_s::FdcCathodeHitList &dst,
    }
 
    double t = iter_firsthit->getT() + t_shift_ns;   
+   hddm_s_merger::count_nonfinite_time(t, "FdcCathodeHit");
    if (t > fdc_strips_readout_window_ns) return dst; // random is too late
    
    double newQ = iter_firsthit->getQ();
@@ -1074,6 +1102,7 @@ hddm_s::StcHitList &operator+=(hddm_s::StcHitList &dst,
    hddm_s::StcHitList::iterator iter;
    for (iter = src.begin(); iter != src.end(); ++iter) {
       double t = iter->getT() + t_shift_ns;
+      hddm_s_merger::count_nonfinite_time(t, "StcHit");
       double ti = stc_integration_window_ns;
       double dt = stc_min_delta_t_ns;
       double newDE = iter->getDE();
@@ -1191,6 +1220,7 @@ hddm_s::BcalfADCHitList &operator+=(hddm_s::BcalfADCHitList &dst,
    hddm_s::BcalfADCHitList::iterator iter;
    for (iter = src.begin(); iter != src.end(); ++iter) {
       double t = iter->getT() + t_shift_ns;
+      hddm_s_merger::count_nonfinite_time(t, "BcalfADCHit");
       double ti = bcal_integration_window_ns;
       double dt = ti + 2*fadc250_period_ns;
       double newE = iter->getE();
@@ -1248,6 +1278,7 @@ hddm_s::BcalTDCHitList &operator+=(hddm_s::BcalTDCHitList &dst,
    hddm_s::BcalTDCHitList::iterator iter;
    for (iter = src.begin(); iter != src.end(); ++iter) {
       double t = iter->getT() + t_shift_ns;
+      hddm_s_merger::count_nonfinite_time(t, "BcalTDCHit");
       double dt = bcal_min_delta_t_ns;
       int end = iter->getEnd();
       while (iord > 0) {
@@ -1447,6 +1478,7 @@ hddm_s::FtofHitList &operator+=(hddm_s::FtofHitList &dst,
    hddm_s::FtofHitList::iterator iter;
    for (iter = src.begin(); iter != src.end(); ++iter) {
       double t = iter->getT() + t_shift_ns;
+      hddm_s_merger::count_nonfinite_time(t, "FtofHit");
       double ti = ftof_integration_window_ns;
       double dt = ftof_min_delta_t_ns;
       double newDE = iter->getDE();
@@ -1569,6 +1601,7 @@ hddm_s::CtofHitList &operator+=(hddm_s::CtofHitList &dst,
    hddm_s::CtofHitList::iterator iter;
    for (iter = src.begin(); iter != src.end(); ++iter) {
       double t = iter->getT() + t_shift_ns;
+      hddm_s_merger::count_nonfinite_time(t, "CtofHit");
       double ti = ctof_integration_window_ns;
       double dt = ctof_min_delta_t_ns;
       double newDE = iter->getDE();
@@ -1696,6 +1729,7 @@ hddm_s::FcalHitList &operator+=(hddm_s::FcalHitList &dst,
    hddm_s::FcalHitList::iterator iter;
    for (iter = src.begin(); iter != src.end(); ++iter) {
       double t = iter->getT() + t_shift_ns;
+      hddm_s_merger::count_nonfinite_time(t, "FcalHit");
       double ti = fcal_integration_window_ns;
       double dt = ti + 2*fadc250_period_ns;
       double newE = iter->getE();
@@ -1788,6 +1822,7 @@ hddm_s::EcalHitList &operator+=(hddm_s::EcalHitList &dst,
    hddm_s::EcalHitList::iterator iter;
    for (iter = src.begin(); iter != src.end(); ++iter) {
       double t = iter->getT() + t_shift_ns;
+      hddm_s_merger::count_nonfinite_time(t, "EcalHit");
       double ti = ecal_integration_window_ns;
       double dt = ti + 2*fadc250_period_ns;
       double newE = iter->getE();
@@ -1882,6 +1917,7 @@ hddm_s::CcalHitList &operator+=(hddm_s::CcalHitList &dst,
    hddm_s::CcalHitList::iterator iter;
    for (iter = src.begin(); iter != src.end(); ++iter) {
       double t = iter->getT() + t_shift_ns;
+      hddm_s_merger::count_nonfinite_time(t, "CcalHit");
       double ti = ccal_integration_window_ns;
       double dt = ti + 2*fadc250_period_ns;
       double newE = iter->getE();
@@ -2005,6 +2041,7 @@ hddm_s::TaggerHitList &operator+=(hddm_s::TaggerHitList &dst,
    hddm_s::TaggerHitList::iterator iter;
    for (iter = src.begin(); iter != src.end(); ++iter) {
       double t = iter->getT() + t_shift_ns;
+      hddm_s_merger::count_nonfinite_time(t, "TaggerHit");
       double ti = tag_integration_window_ns;
       double dt = tag_min_delta_t_ns;
       double newNpe = iter->getNpe();
@@ -2114,6 +2151,7 @@ hddm_s::PsHitList &operator+=(hddm_s::PsHitList &dst,
    hddm_s::PsHitList::iterator iter;
    for (iter = src.begin(); iter != src.end(); ++iter) {
       double t = iter->getT() + t_shift_ns;
+      hddm_s_merger::count_nonfinite_time(t, "PsHit");
       double ti = ps_integration_window_ns;
       double dt = ti + 2*fadc250_period_ns;
       double newDE = iter->getDE();
@@ -2207,6 +2245,7 @@ hddm_s::PscHitList &operator+=(hddm_s::PscHitList &dst,
    hddm_s::PscHitList::iterator iter;
    for (iter = src.begin(); iter != src.end(); ++iter) {
       double t = iter->getT() + t_shift_ns;
+      hddm_s_merger::count_nonfinite_time(t, "PscHit");
       double ti = psc_integration_window_ns;
       double dt = psc_min_delta_t_ns;
       double newDE = iter->getDE();
@@ -2303,6 +2342,7 @@ hddm_s::TpolHitList &operator+=(hddm_s::TpolHitList &dst,
    hddm_s::TpolHitList::iterator iter;
    for (iter = src.begin(); iter != src.end(); ++iter) {
       double t = iter->getT() + t_shift_ns;
+      hddm_s_merger::count_nonfinite_time(t, "TpolHit");
       double ti = tpol_integration_window_ns;
       double dt = ti + 2*fadc250_period_ns;
       double newDE = iter->getDE();
@@ -2395,6 +2435,7 @@ hddm_s::FmwpcHitList &operator+=(hddm_s::FmwpcHitList &dst,
    hddm_s::FmwpcHitList::iterator iter;
    for (iter = src.begin(); iter != src.end(); ++iter) {
       double t = iter->getT() + t_shift_ns;
+      hddm_s_merger::count_nonfinite_time(t, "FmwpcHit");
       double dt = fmwpc_min_delta_t_ns;
       hddm_s::FmwpcHitQList &charges=iter->getFmwpcHitQs();
       double newQ = (charges.size()) ? charges.begin()->getQ() : 0.;
