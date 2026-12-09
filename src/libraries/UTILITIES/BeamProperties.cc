@@ -17,6 +17,9 @@
 
 #include "BeamProperties.h"
 #include "CobremsGeneration.hh"
+#include <sstream>
+#include <ctime>
+static std::string val2str(time_t t){ char b[32]; strftime(b, sizeof b, "%Y-%m-%d %H:%M:%S", localtime(&t)); return b; }
 
 using namespace ccdb;
 using namespace std;
@@ -233,7 +236,8 @@ void BeamProperties::fillFluxFromROOT() {
 
 	// open histograms and check that they exist
 	if(mBeamHistNameMap.count("ROOTFluxName")) {
-		fluxVsEgamma = (TH1D*)fFlux->Get(mBeamHistNameMap.at("ROOTFluxName").data())->Clone("BeamProperties_FluxVsEgamma");
+		TH1D *h = (TH1D*)fFlux->Get(mBeamHistNameMap.at("ROOTFluxName").data());
+		fluxVsEgamma = h ? (TH1D*)h->Clone("BeamProperties_FluxVsEgamma") : NULL;
 	}
 	else {
 		cout << "BeamProperties ERROR:  ROOT flux histogram name not defined in configuration file" << endl;
@@ -279,7 +283,8 @@ void BeamProperties::fillPolFromROOT() {
 
 	// open histograms and check that they exist
 	if(mBeamHistNameMap.count("ROOTPolName")) {
-		polFracVsEgamma = (TH1D*)fPol->Get(mBeamHistNameMap.at("ROOTPolName").data())->Clone("BeamProperties_PolFracVsEgamma");
+		TH1D *h = (TH1D*)fPol->Get(mBeamHistNameMap.at("ROOTPolName").data());
+		polFracVsEgamma = h ? (TH1D*)h->Clone("BeamProperties_PolFracVsEgamma") : NULL;
 	}
 	else {
 		cout << "BeamProperties ERROR:  ROOT polarization histogram name not defined in configuration file" << endl;
@@ -291,7 +296,7 @@ void BeamProperties::fillPolFromROOT() {
 	}
 
 	// check contents of polarization histogram, and remove problematic bins with polarization > 100%
-	for(int i=0; i<polFracVsEgamma->GetNbinsX(); i++)
+	for(int i=1; i<=polFracVsEgamma->GetNbinsX(); i++)
 		if(fabs(polFracVsEgamma->GetBinContent(i)) > 1.0)
 			polFracVsEgamma->SetBinContent(i, 0);
 
@@ -328,15 +333,29 @@ void BeamProperties::fillFluxFromCCDB() {
 	}
 
 	string variation = "default";
+	time_t calibtime = 0;
 	const char *variation_env = getenv("JANA_CALIB_CONTEXT");
-	if(variation_env) { // use non-default context if provided
-		variation = string(variation_env);
-		variation = variation.substr(variation.find('=')+1,variation.find(' ')-variation.find('=')-1); //keep only the actual variation
-		cout<<"Using CCDB variation = "<<variation.data()<<endl;
+	if(variation_env) { // use non-default context if provided: "variation=X calibtime=YYYY-MM-DD-hh-mm-ss", keys in any order
+		istringstream ctx(variation_env);
+		string tok;
+		while(ctx >> tok) {
+			size_t eq = tok.find('=');
+			if(eq == string::npos) continue;
+			string key = tok.substr(0, eq), val = tok.substr(eq+1);
+			if(key == "variation") variation = val;
+			else if(key == "calibtime") {
+				struct tm t = {};
+				if(sscanf(val.c_str(), "%d-%d-%d-%d-%d-%d", &t.tm_year, &t.tm_mon, &t.tm_mday, &t.tm_hour, &t.tm_min, &t.tm_sec) >= 3) {
+					t.tm_year -= 1900; t.tm_mon -= 1; t.tm_isdst = -1;
+					calibtime = mktime(&t);
+				}
+			}
+		}
+		cout<<"Using CCDB variation = "<<variation.data()<<(calibtime ? " calibtime = " + val2str(calibtime) : string(""))<<endl;
 	}
 
 	// Generate calibration class
-	unique_ptr<ccdb::Calibration> calib(ccdb::CalibrationGenerator::CreateCalibration(string(calib_url), mRunNumber, variation));
+	unique_ptr<ccdb::Calibration> calib(ccdb::CalibrationGenerator::CreateCalibration(string(calib_url), mRunNumber, variation, calibtime));
 
 	// Get PS acceptance from CCDB
 	vector< vector<double> > psAccept;
@@ -419,15 +438,29 @@ void BeamProperties::fillTaggedFluxFromCCDB() {
 	}
 
 	string variation = "default";
+	time_t calibtime = 0;
 	const char *variation_env = getenv("JANA_CALIB_CONTEXT");
-	if(variation_env) { // use non-default context if provided
-		variation = string(variation_env);
-		variation = variation.substr(variation.find('=')+1,variation.find(' ')-variation.find('=')-1); //keep only the actual variation
-		cout<<"Using CCDB variation = "<<variation.data()<<endl;
+	if(variation_env) { // use non-default context if provided: "variation=X calibtime=YYYY-MM-DD-hh-mm-ss", keys in any order
+		istringstream ctx(variation_env);
+		string tok;
+		while(ctx >> tok) {
+			size_t eq = tok.find('=');
+			if(eq == string::npos) continue;
+			string key = tok.substr(0, eq), val = tok.substr(eq+1);
+			if(key == "variation") variation = val;
+			else if(key == "calibtime") {
+				struct tm t = {};
+				if(sscanf(val.c_str(), "%d-%d-%d-%d-%d-%d", &t.tm_year, &t.tm_mon, &t.tm_mday, &t.tm_hour, &t.tm_min, &t.tm_sec) >= 3) {
+					t.tm_year -= 1900; t.tm_mon -= 1; t.tm_isdst = -1;
+					calibtime = mktime(&t);
+				}
+			}
+		}
+		cout<<"Using CCDB variation = "<<variation.data()<<(calibtime ? " calibtime = " + val2str(calibtime) : string(""))<<endl;
 	}
 
 	// Generate calibration class
-	unique_ptr<ccdb::Calibration> calib(ccdb::CalibrationGenerator::CreateCalibration(string(calib_url), mRunNumber, variation));
+	unique_ptr<ccdb::Calibration> calib(ccdb::CalibrationGenerator::CreateCalibration(string(calib_url), mRunNumber, variation, calibtime));
 
 	// Get PS acceptance from CCDB
 	vector< vector<double> > psAccept;
@@ -569,7 +602,8 @@ void BeamProperties::fillPolFixed() {
 
 	polFracVsEgamma = (TH1D*)gDirectory->Get("BeamProperties_PolFracVsEgamma");
 	if(!polFracVsEgamma) polFracVsEgamma = new TH1D("BeamProperties_PolFracVsEgamma", "Polarization Fraction vs. E_{#gamma}", 1, 0., 13.);
-	polFracVsEgamma->SetBinContent(1, polMagnitude);
+	for(int i=0; i<=polFracVsEgamma->GetNbinsX()+1; i++)	// every bin: the histogram of generateCobrems has 1000
+		polFracVsEgamma->SetBinContent(i, polMagnitude);
 
         return;
 }
