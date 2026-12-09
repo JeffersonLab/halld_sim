@@ -30,6 +30,11 @@ m_lastWeight( 1. )
 
   // initialize pseudo-random generator
   gRandom->SetSeed(seed);
+  // The decay factories (TwoBody, Resonance, Dalitz) draw from drand48, which nothing else seeds per job.
+  // With a seed, seed it with that seed (reproducible). Without one (seed 0, as the MC production scripts run the
+  // generators), take a value from gRandom, which SetSeed(0) has just seeded with a unique value (TRandom3 uses a
+  // TUUID: time and host), so every job gets its own decay sequence.
+  srand48( seed != 0 ? (long) seed : (long) gRandom->Integer( 2147483647 ) );
 
   m_targetMass = ParticleMass(Proton);
   switch( recoil ){
