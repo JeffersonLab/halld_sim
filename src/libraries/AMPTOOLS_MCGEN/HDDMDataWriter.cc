@@ -5,11 +5,13 @@
 #include "AMPTOOLS_MCGEN/HDDMDataWriter.h"
 #include "HDDM/hddm_s.hpp"
 
-HDDMDataWriter::HDDMDataWriter(const string& outFile, int runNumber, int seed, int firstEventNumber)
+HDDMDataWriter::HDDMDataWriter(const string& outFile, int runNumber, int seed,
+                               int firstEventNumber, bool writeDoubleMomentum)
 {
   m_OutputFile = new ofstream(outFile.c_str());
   m_OutputStream = new hddm_s::ostream(*m_OutputFile);
   m_runNumber = runNumber;
+  m_writeDoubleMomentum = writeDoubleMomentum;
 
   m_eventCounter = firstEventNumber;
 
@@ -84,6 +86,13 @@ writeEvent( const Kinematics& kin, const vector<int>& ptype,
   bmoms().setPy(kin.particle(0).Py());
   bmoms().setPz(kin.particle(0).Pz());
   bmoms().setE(kin.particle(0).E());
+  if (m_writeDoubleMomentum) {
+    bmoms().addMomentum_doubles();
+    bmoms().getMomentum_double().setPx(kin.particle(0).Px());
+    bmoms().getMomentum_double().setPy(kin.particle(0).Py());
+    bmoms().getMomentum_double().setPz(kin.particle(0).Pz());
+    bmoms().getMomentum_double().setE(kin.particle(0).E());
+  }
   hddm_s::PropertiesList bpros = bs().addPropertiesList();
   bpros().setCharge(0);
   bpros().setMass(0.0);
@@ -95,6 +104,13 @@ writeEvent( const Kinematics& kin, const vector<int>& ptype,
   tmoms().setPy(0);
   tmoms().setPz(0);
   tmoms().setE(0.938272);
+  if (m_writeDoubleMomentum) {
+    tmoms().addMomentum_doubles();
+    tmoms().getMomentum_double().setPx(0);
+    tmoms().getMomentum_double().setPy(0);
+    tmoms().getMomentum_double().setPz(0);
+    tmoms().getMomentum_double().setE(0.938272);
+  }
   hddm_s::PropertiesList tpros = ts().addPropertiesList();
   tpros().setCharge(+1);
   tpros().setMass(0.938272);
@@ -111,6 +127,13 @@ writeEvent( const Kinematics& kin, const vector<int>& ptype,
       pmoms().setPy(kin.particle(i).Py());
       pmoms().setPz(kin.particle(i).Pz());
       pmoms().setE(kin.particle(i).E());
+      if (m_writeDoubleMomentum) {
+          pmoms().addMomentum_doubles();
+          pmoms().getMomentum_double().setPx(kin.particle(i).Px());
+          pmoms().getMomentum_double().setPy(kin.particle(i).Py());
+          pmoms().getMomentum_double().setPz(kin.particle(i).Pz());
+          pmoms().getMomentum_double().setE(kin.particle(i).E());
+      }
   }
 
   if (nParticles > 0)

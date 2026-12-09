@@ -16,7 +16,9 @@ class HDDMDataWriter
 
 public:
 
-  HDDMDataWriter( const string& outFile, int runNumber=9000, int seed=0, int firstEventNumber=1);
+  // When enabled, store momentum_double alongside the usual float momentum.
+  HDDMDataWriter( const string& outFile, int runNumber=9000, int seed=0,
+                  int firstEventNumber=1, bool writeDoubleMomentum=false);
   ~HDDMDataWriter();
 
   void writeEvent( const Kinematics& kin, const vector<int>& ptype,
@@ -34,6 +36,7 @@ private:
   std::ofstream *m_OutputFile;        // output hddm file ofstream
   hddm_s::ostream *m_OutputStream;    // provides hddm layer on top of ofstream
   int m_eventCounter, m_runNumber;
+  bool m_writeDoubleMomentum;
 
 };
 
