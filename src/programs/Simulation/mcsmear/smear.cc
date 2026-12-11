@@ -50,11 +50,17 @@ Smear::Smear(mcsmear_config_t *in_config, const std::shared_ptr<const JEvent>& e
 		smearers[SYS_FMWPC] = static_cast<Smearer*>(new FMWPCSmearer(event,config));
 		smearers[SYS_CTOF]  = static_cast<Smearer*>(new CTOFSmearer(event,config));
 		smearers[SYS_TRD]   = static_cast<Smearer*>(new GEMTRDSmearer(event,config));
+		kfm_smearer = static_cast<Smearer*>(new KFMSmearer(event,config));
 	} else {
 		// Parse string of system names
     	std::istringstream ss(detectors_to_load);
     	std::string token;
     	while(std::getline(ss, token, ',')) {
+	  if (token == "KFM") {
+	    if (kfm_smearer == 0)
+	      kfm_smearer = static_cast<Smearer*>(new KFMSmearer(event,config));
+	    continue;
+	  }
 	  DetectorSystem_t the_detector=NameToSystem(token.c_str());
 	  //cout << "Loading detector system "<< the_detector << ":" << token << " " << endl;
 			switch(the_detector) {
@@ -91,6 +97,8 @@ Smear::~Smear()
 	for(map<DetectorSystem_t, Smearer *>::iterator smearer_it = smearers.begin();
 		smearer_it != smearers.end(); smearer_it++)
 		delete smearer_it->second;
+	if (kfm_smearer)
+		delete kfm_smearer;
 }
 		
 //-----------
@@ -106,6 +114,8 @@ void Smear::SmearEvent(hddm_s::HDDM *record)
 	  //cerr << "smearing " << SystemName(smearer_it->first) << endl;
 		smearer_it->second->SmearEvent(record);
     }
+	if (kfm_smearer)
+		kfm_smearer->SmearEvent(record);
 
 }
 

@@ -29,6 +29,7 @@ using namespace std;
 #include <FMWPCSmearer.h>
 #include <CTOFSmearer.h>
 #include <GEMTRDSmearer.h>
+#include <KFMSmearer.h>
 
 
 
@@ -48,6 +49,10 @@ class Smear
 
 		// Detector digitization/smearing is implemented in a different class for each subdetector
 		map<DetectorSystem_t, Smearer *>  smearers;
+
+		// KLF flux monitor (KLF branch only): no DetectorSystem_t of its
+		// own, loaded with "all" or the detector name "KFM"
+		Smearer *kfm_smearer = 0;
 		
 		mcsmear_config_t *config;
 };
