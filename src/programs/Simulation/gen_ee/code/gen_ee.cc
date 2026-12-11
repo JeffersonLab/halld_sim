@@ -66,6 +66,7 @@ int main(int argc, char **argv){
   sprintf(hddmFile,"genOut.hddm");
 
   int outFileSet = 0;
+  int cliPol = -1, cliRxn = -1, cliBeam = -1, cliOut = -1;
   //COMMAND LINE PARSING
   for (int i=1; i<argc; i++) {
     argptr = argv[i];
@@ -88,6 +89,7 @@ int main(int argc, char **argv){
         break;
       case 'R':
         genSettings.reaction = atoi(++argptr);
+        cliRxn = genSettings.reaction;
         break;
       case 'n':
         genSettings.nToGen = atoi(++argptr);
@@ -97,12 +99,15 @@ int main(int argc, char **argv){
         break;
       case 'P':
         genSettings.polDir = atoi(++argptr);
+        cliPol = genSettings.polDir;
         break;
       case 'b':
         genSettings.beamType = atoi(++argptr);
+        cliBeam = genSettings.beamType;
         break;
       case 't':
         genSettings.tOut = atoi(++argptr);
+        cliOut = genSettings.tOut;
         break;
       case 'e':
         genSettings.eGammaInit = atof(++argptr);
@@ -186,6 +191,14 @@ int main(int argc, char **argv){
     genSettings.reaction = (int) m_reaction[0];
     genSettings.beamType = (int) m_beamType[0];
     genSettings.tOut = (int) m_tOut[0];
+  }
+  if (cliPol >= 0) genSettings.polDir = cliPol;
+  if (cliRxn >= 0) genSettings.reaction = cliRxn;
+  if (cliBeam >= 0) genSettings.beamType = cliBeam;
+  if (cliOut >= 0) genSettings.tOut = cliOut;
+  if (genSettings.polDir < 0 || genSettings.polDir > 2) {
+    cout << "polDir must be 0 (unpolarized), 1 (x) or 2 (y); got " << genSettings.polDir << endl;
+    exit(1);
   }
 
   if (genSettings.tOut == 1){
@@ -461,7 +474,7 @@ int main(int argc, char **argv){
 
     if (nGen/genSettings.prescale*genSettings.prescale == nGen) {
       cout <<"Integrated cross section after " << nGen << " events : "
-           << sum/nGen << " +/- " <<sqrt(sum2-pow(sum,2)/nGen)/nGen<< sigmaVal <<" micro barns"<< endl;
+           << sum/nGen << " +/- " <<sqrt(sum2-pow(sum,2)/nGen)/nGen <<" micro barns"<< endl;
     }
     //HDDM STUFF
     tmpEvt_t tmpEvt;
@@ -507,8 +520,8 @@ void printUsage(genSettings_t genSettings, int goYes){
     fprintf(stderr,"-p<arg>\tPrescale factor (number of events between printing to terminal)\n");
     fprintf(stderr,"-P<arg>\tPhoton beam polarization direction:\n");
     fprintf(stderr,"\t\t-P0 = Unpolarized\n");
-    fprintf(stderr,"\t\t-P2 = Polarized in x-direction (100 percent)\n");
-    fprintf(stderr,"\t\t-P3 = Polarized in y-direction (100 percent)\n");
+    fprintf(stderr,"\t\t-P1 = Polarized in x-direction (100 percent)\n");
+    fprintf(stderr,"\t\t-P2 = Polarized in y-direction (100 percent)\n");
     fprintf(stderr,"-b<arg>\tBeam type:\n");
     fprintf(stderr,"\t\t-b1 = Single photon energy\n");
     fprintf(stderr,"\t\t-b2 = Bremstrahlung spectra\n");
