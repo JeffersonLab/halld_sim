@@ -125,10 +125,19 @@ void IsoPsPlotGenerator::projectEvent( Kinematics* kin, const string& reactionNa
   
    // Either read the diamond orientation angle directly from the config file (if provided), or read eps-vector from the (Beam_PX,Beam_PY)-components in the input tree   
    // Then calculate polarization angle in the Gottfried-Jackson frame
-   // We assume here that the first amplitude in the list is always the Iso_ps_refl amplitude
-   const vector< string > args = cfgInfo()->amplitudeList( reactionName, "", "" ).at(0)->factors().at(0);
+   // We find the first Iso_ps_refl in the List, pick the amplitude arguments and check the number of those
+   auto ampList = cfgInfo()->amplitudeList(reactionName, "", "");
+   vector<string> args;
    double beam_polAngle, prod_angle;
 
+     for (auto amp : ampList) {
+     if (amp->factors().at(0).at(0) == "Iso_ps_refl") { 
+       args = amp->factors().at(0);
+       break;
+     }
+   }
+   
+   
    
    //Initialize eps-vector and forcibly set xy-components of the beam vector to zero     
    eps.SetXYZ(beam.X(),beam.Y(),0.);
@@ -136,8 +145,8 @@ void IsoPsPlotGenerator::projectEvent( Kinematics* kin, const string& reactionNa
    beam.SetY(0.);
  
    
-   if (args.size() > 6) {    
-     beam_polAngle = TMath::DegToRad()*parseValidatedNumber("polarization angle", args[6]);    
+   if (args.size() == 9) {    
+     beam_polAngle = TMath::DegToRad()*parseValidatedNumber("polarization angle", args[7]);    
      prod_angle = TMath::RadToDeg()*getPhiProd(beam_polAngle, X, beam, target, 2, true);
    }
    else {
