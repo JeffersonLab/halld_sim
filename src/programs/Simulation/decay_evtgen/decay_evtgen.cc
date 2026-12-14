@@ -351,7 +351,7 @@ int main(int narg, char *argv[])
 
 		// see if we should stop processing
 		if(!PROCESS_ALL_EVENTS) {
-		  if(event_count >= NUM_EVENTS_TO_PROCESS)
+		  if(event_count > NUM_EVENTS_TO_PROCESS)  // event_count is one ahead of the events written
 		    break;
 		}
 	}
