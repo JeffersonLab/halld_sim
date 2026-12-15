@@ -349,8 +349,15 @@ void ParseCommandLineArguments(int narg, char *argv[])
 			ONLY_COHERENT = true;
 		}else if(arg=="-i"){
 			ONLY_INCOHERENT = true;
-		}else if(arg=="-i"){
+		}else if(arg=="-e"){
 			USE_ELECTRON_BEAM_DIRECTION = true;
+		}else if(arg=="-pol"){
+			if(has_arg){
+				POLARIZATION_ANGLE = atof(next.c_str());
+				i++;
+			}else{
+				missing_arg = true;
+			}
 		}else if(arg=="-d"){
 			if(has_arg){
 				CollimatorDiameter = atof(next.c_str())/1000.0;
