@@ -261,7 +261,7 @@ FixedTargetGenerator::generate( bool includeBeam ) const {
     
     // there is a bug in the computation of the max weight
     // if this condition is not met
-    assert( psWeight < m_maxWeight );
+    assert( psWeight <= m_maxWeight );
   }
   while( m_randGen.Uniform( 0, m_maxWeight ) > psWeight );
       
@@ -487,7 +487,7 @@ FixedTargetGenerator::genPairMasses( double max,
   for( unsigned int i = 1; i < r.size(); ++i ){
 
     thisMin += masses[i];
-    thisDelta += masses[i];
+    // thisDelta stays max - min (GENBOD)
 
     pairMasses[i] = r[i]*thisDelta + thisMin;
   }
