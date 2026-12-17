@@ -74,6 +74,7 @@ int main( int argc, char* argv[] ){
   }
 
   bool showGui = false;
+  bool write2D = false;
   bool writeRootFile = false;
   bool writeTextFile = false;  
 
@@ -87,6 +88,7 @@ int main( int argc, char* argv[] ){
 
     if (arg == "-o" && iarg+1 < argc)  {outName = argv[++iarg]; writeRootFile = true;}
     if (arg == "-t" && iarg+1 < argc)  {outparsName = argv[++iarg]; writeTextFile = true;}
+    if (arg == "-2d") write2D = true;
     if (arg == "-g")  showGui = true;
 
     
@@ -94,10 +96,12 @@ int main( int argc, char* argv[] ){
       cout << endl << " Usage for: " << argv[0] << endl << endl;
       cout << "\t -o <file>\t output root file path" << endl;
       cout << "\t -t <file>\t output text file path" << endl;
+      cout << "\t -2d\t\t write 2D correlations" << endl;
       cout << "\t -g <file>\t show GUI" << endl;  
       exit(0);
     }
   }
+
 
 
     // ************************
@@ -127,7 +131,7 @@ int main( int argc, char* argv[] ){
     atiSetup();
     cout << "Plotgen results"<< endl;
 
-    IsoPsPlotGenerator plotGen( results, PlotGenerator::kNoGenMC ); //Take out 2nd argument if needed
+    IsoPsPlotGenerator plotGen( results, PlotGenerator::kNoGenMC, write2D ); //Take out 2nd argument if needed
     cout << " Initialized ati and PlotGen" << endl;
 
  
@@ -254,8 +258,9 @@ int main( int argc, char* argv[] ){
 	      if ( iplot == PlotGenerator::kGenMC && singleFlatWave ) continue; // only plot Flat wave once
 		
 		
-	      // loop over different variables
-	      for (unsigned int ivar  = 0; ivar  < IsoPsPlotGenerator::kNumHists; ivar++){
+	      // loop over different variables, same loop for 1D and 2D histograms
+	      unsigned int nvar  = (write2D) ? IsoPsPlotGenerator::kNumHists2D : IsoPsPlotGenerator::kNumHists;
+	      for (unsigned int ivar  = 0; ivar < nvar; ivar++){
 	  
 		// set reaction name as a prefix to the histogram name if all reactions are saved separately
 		// set a common name or no name as a prefix to the histogram name if all reactions are summed up 
@@ -272,9 +277,16 @@ int main( int argc, char* argv[] ){
 		else if (ivar == IsoPsPlotGenerator::kIsoPsMass)  histname += "MIsoPs";
 		else if (ivar == IsoPsPlotGenerator::kt)  histname += "minust";
 		else if (ivar == IsoPsPlotGenerator::kRecoilMass)  histname += "ProtonPiplusL_M";
-		else if (ivar == IsoPsPlotGenerator::kProtonPsMass)  histname += "ProtonPiminus_M";
-		else if (ivar == IsoPsPlotGenerator::kRecoilPsMass)  histname += "ProtonPiplusLPiminus_M";
-		else continue;	  
+		else if (ivar == IsoPsPlotGenerator::kProd_Ang_vs_IsoPsMass)   histname += "ProdAng_vs_MIsoPs";
+		else if (ivar == IsoPsPlotGenerator::kCosTheta_vs_IsoPsMass)   histname += "CosTheta_GJ_vs_MIsoPs";
+		else if (ivar == IsoPsPlotGenerator::kPhi_vs_IsoPsMass)        histname += "Phi_GJ_vs_MIsoPs";
+		else if (ivar == IsoPsPlotGenerator::kCosThetaH_vs_IsoPsMass)  histname += "CosTheta_HF_vs_MIsoPs";
+		else if (ivar == IsoPsPlotGenerator::kPhiH_vs_IsoPsMass)       histname += "Phi_HF_vs_MIsoPs";
+		else if (ivar == IsoPsPlotGenerator::kIsoMass_vs_IsoPsMass)    histname += "MIso_vs_MIsoPs";
+		else if (ivar == IsoPsPlotGenerator::kt_vs_IsoPsMass)          histname += "t_vs_MIsoPs";
+		else if (ivar == IsoPsPlotGenerator::kRecoilMass_vs_IsoPsMass) histname += "RecoilM_vs_MIsoPs";
+		else continue;
+
 
 		if (iplot == PlotGenerator::kData) histname += "_data";
 		if (iplot == PlotGenerator::kBkgnd) histname += "_bkgnd";

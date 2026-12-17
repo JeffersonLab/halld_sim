@@ -5,6 +5,7 @@
 
 #include "AMPTOOLS_DATAIO/IsoPsPlotGenerator.h"
 #include "IUAmpTools/Histogram1D.h"
+#include "IUAmpTools/Histogram2D.h"
 #include "IUAmpTools/Kinematics.h"
 
 
@@ -39,25 +40,26 @@ static double parseValidatedNumber(const string& label, const string& argInput){
 
 
 /* Constructor to display FitResults */
-IsoPsPlotGenerator::IsoPsPlotGenerator( const FitResults& results, Option opt ) :
-PlotGenerator( results, opt )
+IsoPsPlotGenerator::IsoPsPlotGenerator( const FitResults& results, Option opt, bool fill2D ) : PlotGenerator( results, opt )
 {
-	createHistograms();
+  m_fill2D = fill2D;
+  createHistograms();
 }
 
-IsoPsPlotGenerator::IsoPsPlotGenerator( const FitResults& results ) :
-PlotGenerator( results )
+IsoPsPlotGenerator::IsoPsPlotGenerator( const FitResults& results, bool fill2D ) : PlotGenerator( results )
 {
-	createHistograms();
+  m_fill2D = fill2D;
+  createHistograms();
 }
 
 
 /* Constructor for event generator (no FitResult) */
-IsoPsPlotGenerator::IsoPsPlotGenerator( ) :
-PlotGenerator( )
+IsoPsPlotGenerator::IsoPsPlotGenerator( bool fill2D ) : PlotGenerator( )
 {
-	createHistograms();
+  m_fill2D = fill2D;
+  createHistograms();
 }
+
 
 void IsoPsPlotGenerator::createHistograms( ) {
   cout << " calls to bookHistogram go here" << endl;
@@ -72,9 +74,24 @@ void IsoPsPlotGenerator::createHistograms( ) {
    bookHistogram( kIsoPsMass, new Histogram1D( 200, 0.2, 3.2, "MIsoPs", "m(3#pi)  [GeV]") );
    bookHistogram( kt, new Histogram1D( 200, 0, 1.0 , "t", "-t  [GeV^{2}]" ) );
    bookHistogram( kRecoilMass, new Histogram1D( 200, 0.9, 1.9 , "ProtonPiplusL_M", "m(p#pi^{+}_{L}) [GeV]" ) );
+
+   // Temporary not used
+   //   bookHistogram( kProtonPsMass, new Histogram1D( 200, 0.8, 3.8, "ProtonPiminus_M", "m(p#pi^{-}) [GeV]" ) );
+   //   bookHistogram( kRecoilPsMass, new Histogram1D( 200, 1.0, 4.0, "ProtonPiplusLPiminus_M", "m(p#pi^{+}_{L}#pi^{-}) [GeV]" ) );
+
    
-   bookHistogram( kProtonPsMass, new Histogram1D( 200, 0.8, 3.8, "ProtonPiminus_M", "m(p#pi^{-}) [GeV]" ) );
-   bookHistogram( kRecoilPsMass, new Histogram1D( 200, 1.0, 4.0, "ProtonPiplusLPiminus_M", "m(p#pi^{+}_{L}#pi^{-}) [GeV]" ) );
+   if ( m_fill2D ) {
+     bookHistogram( kProd_Ang_vs_IsoPsMass,  new Histogram2D( 50, -180., 180., 200, 0.2, 3.2, "ProdAng_vs_MIsoPs",   "#Phi vs m(3#pi);#Phi [deg]"));
+     bookHistogram( kCosTheta_vs_IsoPsMass,  new Histogram2D( 50, -1.,   1., 200, 0.2, 3.2,  "CosTheta_GJ_vs_MIsoPs","cos#theta^{[GJ]} vs m(3#pi);cos#theta^{[GJ]}"));
+     bookHistogram( kPhi_vs_IsoPsMass,       new Histogram2D( 50, -180., 180., 200, 0.2, 3.2, "Phi_GJ_vs_MIsoPs",    "#phi^{[GJ]} vs m(3#pi);#phi^{[GJ]} [deg]"));
+     bookHistogram( kCosThetaH_vs_IsoPsMass, new Histogram2D( 50, -1.,   1., 200, 0.2, 3.2,  "CosTheta_HF_vs_MIsoPs","cos#theta^{[HF]} vs m(3#pi);cos#theta^{[HF]}"));
+     bookHistogram( kPhiH_vs_IsoPsMass,      new Histogram2D( 50, -180., 180., 200, 0.2, 3.2, "Phi_HF_vs_MIsoPs",    "#phi^{[HF]} vs m(3#pi);#phi^{[HF]} [deg]"));
+
+     bookHistogram( kIsoMass_vs_IsoPsMass,   new Histogram2D( 200, 0., 3., 200, 0.2, 3.2,  "MIso_vs_MIsoPs",     "m(2#pi) vs m(3#pi);m(2#pi) [GeV]"));
+     bookHistogram( kt_vs_IsoPsMass,         new Histogram2D( 50, 0., 1., 200, 0.2, 3.2,  "t_vs_MIsoPs",         "-t vs m(3#pi);-t [GeV^{2}]"));
+     bookHistogram( kRecoilMass_vs_IsoPsMass,new Histogram2D( 50, 0.9, 1.9, 200, 0.2, 3.2,  "RecoilM_vs_MIsoPs", "m(p#pi^{+}_{L}) vs m(3#pi);m(p#pi^{+}_{L}) [GeV]"));
+   }
+   
  
 }
 
@@ -118,9 +135,10 @@ void IsoPsPlotGenerator::projectEvent( Kinematics* kin, const string& reactionNa
    TLorentzVector proton_ps_b = proton + iso_daught1;
    TLorentzVector recoil_ps_b = recoil + iso_daught1;
 
-   //Momentum transfer
+   //Momentum transfer, meson-system mass, and baryon-system mass
    double Mandt = fabs((target-recoil).M2());
-
+   double MIsoPs = X.M();
+   double MReco = recoil.M();
    
   
    // Either read the diamond orientation angle directly from the config file (if provided), or read eps-vector from the (Beam_PX,Beam_PY)-components in the input tree   
@@ -181,20 +199,21 @@ void IsoPsPlotGenerator::projectEvent( Kinematics* kin, const string& reactionNa
    vector <double> iso_mass_a = {iso_a.M()};
    vector <double> iso_mass_b = {iso_b.M()};
    
-   vector <double> protonps_mass_a = {proton_ps_a.M()};
-   vector <double> protonps_mass_b = {proton_ps_b.M()};
+   //   vector <double> protonps_mass_a = {proton_ps_a.M()};
+   //   vector <double> protonps_mass_b = {proton_ps_b.M()};
    
-   vector <double> recoilps_mass_a = {recoil_ps_a.M()};
-   vector <double> recoilps_mass_b = {recoil_ps_b.M()};
+   //   vector <double> recoilps_mass_a = {recoil_ps_a.M()};
+   //   vector <double> recoilps_mass_b = {recoil_ps_b.M()};
+  
 
    
-
    //First, insensitive to the symmetrization quantities
    fillHistogram( kProd_Ang, prod_angle );
    fillHistogram( kt, Mandt );
-   fillHistogram( kRecoilMass, recoil.M() );
-   fillHistogram( kIsoPsMass, X.M() );
+   fillHistogram( kIsoPsMass, MIsoPs );
+   fillHistogram( kRecoilMass, MReco );
 
+      
 
    //Now, symmetrized quantities 
    fillHistogram( kCosTheta, cosTheta_a, 0.5 );
@@ -208,18 +227,60 @@ void IsoPsPlotGenerator::projectEvent( Kinematics* kin, const string& reactionNa
  
    fillHistogram( kPhiH, phiH_a, 0.5 );
    fillHistogram( kPhiH, phiH_b, 0.5 );
-
    
    fillHistogram( kIsoMass, iso_mass_a, 0.5 );
    fillHistogram( kIsoMass, iso_mass_b, 0.5 );
-  
-   fillHistogram( kProtonPsMass, protonps_mass_a, 0.5 );
-   fillHistogram( kProtonPsMass, protonps_mass_b, 0.5 );
-  
-   fillHistogram( kRecoilPsMass, recoilps_mass_a, 0.5 );
-   fillHistogram( kRecoilPsMass, recoilps_mass_b, 0.5 );
 
+   
+   // Temporary not used
+   //   fillHistogram( kProtonPsMass, protonps_mass_a, 0.5 );
+   //   fillHistogram( kProtonPsMass, protonps_mass_b, 0.5 );
+  
+   //   fillHistogram( kRecoilPsMass, recoilps_mass_a, 0.5 );
+   //   fillHistogram( kRecoilPsMass, recoilps_mass_b, 0.5 );
 
+      
+
+   if ( m_fill2D ) {
+
+     vector<double> v_prod_ang = {prod_angle, MIsoPs};
+     vector<double> v_t = {Mandt, MIsoPs};
+     vector<double> v_recoil = {MReco, MIsoPs};     
+     
+     vector<double> v_cosTheta_a  = {cosTheta_a[0], MIsoPs};
+     vector<double> v_phi_a       = {phi_a[0], MIsoPs};
+     vector<double> v_cosThetaH_a = {cosThetaH_a[0], MIsoPs};
+     vector<double> v_phiH_a      = {phiH_a[0], MIsoPs};
+     vector<double> v_isoMass_a   = {iso_mass_a[0], MIsoPs};
+
+     vector<double> v_cosTheta_b  = {cosTheta_b[0], MIsoPs};
+     vector<double> v_phi_b       = {phi_b[0], MIsoPs};
+     vector<double> v_cosThetaH_b = {cosThetaH_b[0], MIsoPs};
+     vector<double> v_phiH_b      = {phiH_b[0], MIsoPs};
+     vector<double> v_isoMass_b   = {iso_mass_b[0], MIsoPs};
+
+    
+     fillHistogram( kProd_Ang_vs_IsoPsMass, v_prod_ang );
+     fillHistogram( kt_vs_IsoPsMass, v_t );
+     fillHistogram( kRecoilMass_vs_IsoPsMass, v_recoil );
+    
+     
+     fillHistogram( kCosTheta_vs_IsoPsMass, v_cosTheta_a, 0.5 );
+     fillHistogram( kCosTheta_vs_IsoPsMass, v_cosTheta_b, 0.5 );
+     
+     fillHistogram( kPhi_vs_IsoPsMass, v_phi_a, 0.5 );
+     fillHistogram( kPhi_vs_IsoPsMass, v_phi_b, 0.5 );
+
+     fillHistogram( kCosThetaH_vs_IsoPsMass, v_cosThetaH_a, 0.5 );     
+     fillHistogram( kCosThetaH_vs_IsoPsMass, v_cosThetaH_b, 0.5 );
+
+     fillHistogram( kPhiH_vs_IsoPsMass, v_phiH_a, 0.5 );
+     fillHistogram( kPhiH_vs_IsoPsMass, v_phiH_b, 0.5 );
+
+     fillHistogram( kIsoMass_vs_IsoPsMass, v_isoMass_a, 0.5 );
+     fillHistogram( kIsoMass_vs_IsoPsMass, v_isoMass_b, 0.5 );
+
+   }
    
    
 }
