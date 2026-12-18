@@ -64,7 +64,7 @@ IsoPsPlotGenerator::IsoPsPlotGenerator( bool fill2D ) : PlotGenerator( )
 void IsoPsPlotGenerator::createHistograms( ) {
   cout << " calls to bookHistogram go here" << endl;
   
-   bookHistogram( kProd_Ang, new Histogram1D( 50, -180., 180., "ProdAng", "#Phi [deg]" ) );
+   bookHistogram( kProd_Ang, new Histogram1D( 50, -180., 180., "Prod_Ang", "#Phi [deg]" ) );
    bookHistogram( kCosTheta, new Histogram1D( 50, -1., 1., "CosTheta_GJ", "cos#theta^{[GJ]}" ) );
    bookHistogram( kPhi, new Histogram1D( 50, -180., 180., "Phi_GJ", "#phi^{[GJ]} [deg]" ) );
    bookHistogram( kCosThetaH, new Histogram1D( 50, -1., 1., "CosTheta_HF", "cos#theta^{[HF]}" ) );
@@ -73,7 +73,7 @@ void IsoPsPlotGenerator::createHistograms( ) {
    bookHistogram( kIsoMass, new Histogram1D( 200, 0., 3., "MIso", "m(2#pi)  [GeV]") );
    bookHistogram( kIsoPsMass, new Histogram1D( 200, 0.2, 3.2, "MIsoPs", "m(3#pi)  [GeV]") );
    bookHistogram( kt, new Histogram1D( 200, 0, 1.0 , "t", "-t  [GeV^{2}]" ) );
-   bookHistogram( kRecoilMass, new Histogram1D( 200, 0.9, 1.9 , "ProtonPiplusL_M", "m(p#pi^{+}_{L}) [GeV]" ) );
+   bookHistogram( kRecoilMass, new Histogram1D( 200, 0.9, 1.9 , "MRecoil", "m(p#pi^{+}_{L}) [GeV]" ) );
 
    // Temporary not used
    //   bookHistogram( kProtonPsMass, new Histogram1D( 200, 0.8, 3.8, "ProtonPiminus_M", "m(p#pi^{-}) [GeV]" ) );
@@ -81,7 +81,7 @@ void IsoPsPlotGenerator::createHistograms( ) {
 
    
    if ( m_fill2D ) {
-     bookHistogram( kProd_Ang_vs_IsoPsMass,  new Histogram2D( 50, -180., 180., 200, 0.2, 3.2, "ProdAng_vs_MIsoPs",   "#Phi vs m(3#pi);#Phi [deg]"));
+     bookHistogram( kProd_Ang_vs_IsoPsMass,  new Histogram2D( 50, -180., 180., 200, 0.2, 3.2, "Prod_Ang_vs_MIsoPs",   "#Phi vs m(3#pi);#Phi [deg]"));
      bookHistogram( kCosTheta_vs_IsoPsMass,  new Histogram2D( 50, -1.,   1., 200, 0.2, 3.2,  "CosTheta_GJ_vs_MIsoPs","cos#theta^{[GJ]} vs m(3#pi);cos#theta^{[GJ]}"));
      bookHistogram( kPhi_vs_IsoPsMass,       new Histogram2D( 50, -180., 180., 200, 0.2, 3.2, "Phi_GJ_vs_MIsoPs",    "#phi^{[GJ]} vs m(3#pi);#phi^{[GJ]} [deg]"));
      bookHistogram( kCosThetaH_vs_IsoPsMass, new Histogram2D( 50, -1.,   1., 200, 0.2, 3.2,  "CosTheta_HF_vs_MIsoPs","cos#theta^{[HF]} vs m(3#pi);cos#theta^{[HF]}"));
@@ -89,7 +89,7 @@ void IsoPsPlotGenerator::createHistograms( ) {
 
      bookHistogram( kIsoMass_vs_IsoPsMass,   new Histogram2D( 200, 0., 3., 200, 0.2, 3.2,  "MIso_vs_MIsoPs",     "m(2#pi) vs m(3#pi);m(2#pi) [GeV]"));
      bookHistogram( kt_vs_IsoPsMass,         new Histogram2D( 50, 0., 1., 200, 0.2, 3.2,  "t_vs_MIsoPs",         "-t vs m(3#pi);-t [GeV^{2}]"));
-     bookHistogram( kRecoilMass_vs_IsoPsMass,new Histogram2D( 50, 0.9, 1.9, 200, 0.2, 3.2,  "RecoilM_vs_MIsoPs", "m(p#pi^{+}_{L}) vs m(3#pi);m(p#pi^{+}_{L}) [GeV]"));
+     bookHistogram( kRecoilMass_vs_IsoPsMass,new Histogram2D( 50, 0.9, 1.9, 200, 0.2, 3.2,  "MRecoil_vs_MIsoPs", "m(p#pi^{+}_{L}) vs m(3#pi);m(p#pi^{+}_{L}) [GeV]"));
    }
    
  

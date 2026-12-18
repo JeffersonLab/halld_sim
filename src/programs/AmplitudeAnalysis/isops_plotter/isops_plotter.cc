@@ -276,15 +276,15 @@ int main( int argc, char* argv[] ){
 		else if (ivar == IsoPsPlotGenerator::kIsoMass)  histname += "MIso";
 		else if (ivar == IsoPsPlotGenerator::kIsoPsMass)  histname += "MIsoPs";
 		else if (ivar == IsoPsPlotGenerator::kt)  histname += "minust";
-		else if (ivar == IsoPsPlotGenerator::kRecoilMass)  histname += "ProtonPiplusL_M";
-		else if (ivar == IsoPsPlotGenerator::kProd_Ang_vs_IsoPsMass)   histname += "ProdAng_vs_MIsoPs";
+		else if (ivar == IsoPsPlotGenerator::kRecoilMass)  histname += "MRecoil";
+		else if (ivar == IsoPsPlotGenerator::kProd_Ang_vs_IsoPsMass)   histname += "Prod_Ang_vs_MIsoPs";
 		else if (ivar == IsoPsPlotGenerator::kCosTheta_vs_IsoPsMass)   histname += "CosTheta_GJ_vs_MIsoPs";
 		else if (ivar == IsoPsPlotGenerator::kPhi_vs_IsoPsMass)        histname += "Phi_GJ_vs_MIsoPs";
 		else if (ivar == IsoPsPlotGenerator::kCosThetaH_vs_IsoPsMass)  histname += "CosTheta_HF_vs_MIsoPs";
 		else if (ivar == IsoPsPlotGenerator::kPhiH_vs_IsoPsMass)       histname += "Phi_HF_vs_MIsoPs";
 		else if (ivar == IsoPsPlotGenerator::kIsoMass_vs_IsoPsMass)    histname += "MIso_vs_MIsoPs";
 		else if (ivar == IsoPsPlotGenerator::kt_vs_IsoPsMass)          histname += "t_vs_MIsoPs";
-		else if (ivar == IsoPsPlotGenerator::kRecoilMass_vs_IsoPsMass) histname += "RecoilM_vs_MIsoPs";
+		else if (ivar == IsoPsPlotGenerator::kRecoilMass_vs_IsoPsMass) histname += "MRecoil_vs_MIsoPs";
 		else continue;
 
 
