@@ -11,3 +11,4 @@ C
      +                 ! (4) - written HDDM events  
      +                 ! (5) - written NTUPLE events  
      +                 ! (6) - total number of beam particles simulated 
+     +                 ! (7) - PYTHIA events rejected: W<PARP(2)

@@ -964,7 +964,7 @@ The appropriate histogram is filled in the following way:
 <ol>
 <li>Bremsstrahlung beam: the limits set by the key <i>EPHLIM</i>, fine binning of about 5~MeV.
 </li>
-<li>User-defined, <i>ifl=0</i>: the limits and number of bins are defined by the key <i>NBEAMEXT</i>. Only the values within <i>EPHLIM</i> limits are accepted (up to 1000 tries).
+<li>User-defined, <i>ifl=0</i>: the limits and number of bins are defined by the key <i>NBEAMEXT</i>. Only the values within <i>EPHLIM</i> limits are accepted (up to 1000 tries). Each bin is split internally into equal sub-bins of at most 5&nbsp;MeV with the same rate, so that the cross section is evaluated on a fine grid.
 </li>
 <li>User-defined, <i>ifl=1</i>. The histogram is booked as in the item 1 and filled using the 3-rd degree polynomial interpolation.
 </li>
