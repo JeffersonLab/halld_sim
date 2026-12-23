@@ -30316,6 +30316,7 @@ C...Select mass for GVMD states (rejecting previous assignment).
         IF(PMM(1)+PMM(2)+PARP(104).GE.VINT(1)) THEN
           IF(LOOP3.LT.100.AND.(MINT(107).EQ.3.OR.MINT(108).EQ.3))
      &    GOTO 230
+          IF(LOOP.GE.1000) ISUB=0
           GOTO 100
         ENDIF
  
@@ -30383,6 +30384,7 @@ C...Select diffractive mass/masses according to dm^2/m^2.
 C..Additional mass factors, including resonance enhancement.
         IF(PDIF(3)+PDIF(4).GE.VINT(1)) THEN
           IF(LOOP3.LT.100) GOTO 260
+          IF(LOOP.GE.1000) ISUB=0
           GOTO 100
         ENDIF
         IF(ISUB.EQ.92) THEN
