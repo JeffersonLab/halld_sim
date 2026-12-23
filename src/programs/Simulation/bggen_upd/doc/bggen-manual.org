@@ -575,7 +575,7 @@ of /HBOOK/, which provides a smooth continuous distribution within the histogram
 The appropriate histogram is filled in the following way:
 
 1. Bremsstrahlung beam: the limits set by the key /EPHLIM/, fine binning of about 5~MeV.
-2. User-defined, /ifl=0/: the limits and number of bins are defined by the key /NBEAMEXT/. Only the values within /EPHLIM/ limits are accepted (up to 1000 tries).
+2. User-defined, /ifl=0/: the limits and number of bins are defined by the key /NBEAMEXT/. Only the values within /EPHLIM/ limits are accepted (up to 1000 tries). Each bin is split internally into equal sub-bins of at most 5~MeV with the same rate, so that the cross section is evaluated on a fine grid.
 3. User-defined, /ifl=1/. The histogram is booked as in the item 1 and filled using the 3-rd degree polynomial interpolation.
 
 All the simulated events have the same weight.

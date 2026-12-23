@@ -19,6 +19,7 @@ C
 C
       INTEGER i,j,ip,lout,idnt,lenc(2),nkfsel,ntry0,ntry,npfinal
      +       ,itransl   ! >0 - for "Fermi motion" the frame changed
+      LOGICAL lowen     ! use the low energy generator
       REAL pbeam,thdg,ptot,pt2
       CHARACTER cent(2)*6,centt(2)*12
 C
@@ -231,7 +232,14 @@ C---   Choose the package
 C
       ierr=0
       IF(ISIMUL.EQ.0) THEN
-         IF(pbeam.LT.EPYMIN) THEN
+C
+C---      PIN(3,1) is the beam energy in the target rest frame, which
+C---      the generators use (equal to pbeam without Fermi motion)
+C
+         lowen=PIN(3,1).LT.EPYMIN
+         IF(IDLOWEN.EQ.0) lowen=.FALSE.
+         IF(IFPYTH.EQ.0)  lowen=.TRUE.
+         IF(lowen) THEN
 C
             CALL LOWEN_EVE(ierr)
             IF(IEVPROC.GT.0) CPROCNAM=CNPROC(IEVPROC)

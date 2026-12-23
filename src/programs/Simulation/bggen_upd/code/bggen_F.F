@@ -38,7 +38,10 @@ C
 C     ------------------------------------------------------------------
 C
       CALL BG_INI(ierr)
-      IF(ierr.NE.0) GO TO 999
+      IF(ierr.NE.0) THEN
+         WRITE(6,*) ' *** bggen: initialization failed'
+         STOP 1
+      ENDIF
 C
       DO i=0,MXPROC
          nproc(i)=0
@@ -74,6 +77,8 @@ C
      +  ,/,3X,I12,' events written out to HBOOK NTuple'
      +  ,/,3X,I12,' number of beam particles simulated'
      +  ,/,3X,F12.2,' reference interaction rate, kHz')
+      IF(NEVSTAT(7).GT.0) WRITE(6,1995) NEVSTAT(7)
+ 1995 FORMAT(3X,I12,' PYTHIA events rejected: CM energy below PARP(2)')
       IF(IEVENT.GT.0) THEN
          cnam(0)='PYTHIA '
          DO i=1,MXPROC
@@ -122,6 +127,11 @@ C
  2020 FORMAT(1X,100('-')///)
 C
       CALL BG_END
+C
+      IF(NEVENT.GT.0.AND.IEVENT.EQ.0) THEN
+         WRITE(6,*) ' *** bggen: no events generated'
+         STOP 2
+      ENDIF
 C
  999  CONTINUE
 C

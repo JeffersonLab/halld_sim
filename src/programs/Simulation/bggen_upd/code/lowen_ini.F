@@ -62,15 +62,19 @@ C
          GO TO 999
       ENDIF
 C
-      emn=EPH_LIM(1)
+C
+C---       The tables use the bins of the beam histogram IDBEAM
+C---       (LOWEN_EVE looks them up by the IDBEAM bin number), from
+C---       PHLIM(1) up to the bin that holds min(EPYMIN,EPH_LIM(2)).
+C---       EPYMIN itself is not moved: PYTH_INI has already set the
+C---       PYTHIA minimum CM energy PARP(2) from it, and lowering it
+C---       sends PYTHIA events below that minimum (PYINKI stop).
+C
+      emn=PHLIM(1)
       emx=MIN(EPYMIN,EPH_LIM(2))
-C
-C---       Adjust the emx to the bin boundary
-C
-      de=(EPH_LIM(2)-EPH_LIM(1))/NHBEA
-      nb=INT((emx-emn)/de)
+      de=(PHLIM(2)-PHLIM(1))/NHBEA
+      nb=MIN(NHBEA,INT((emx-emn)/de-1.E-4)+1)
       emx=emn+nb*de
-      EPYMIN=emx
 C
 C---      Initialize the processes
 C

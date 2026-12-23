@@ -13,7 +13,7 @@ C
       REAL DNIDX,DNCDX,DIVDIF
       EXTERNAL DNIDX,DNCDX,DIVDIF
 
-      INTEGER i,ipol
+      INTEGER i,ipol,nsub
       REAL flxdp,xsec,dx,p,dp
 C
       IERR=1
@@ -98,6 +98,7 @@ C
       DO i=1,2
          PHLIM(i)=EPH_LIM(i)
       ENDDO
+      nsub=1
       dp=MIN(0.005,PHLIM(2)-PHLIM(1))
       NHBEA=INT((PHLIM(2)-PHLIM(1))/dp+0.001) ! number of bins in the energy tables
 C
@@ -110,7 +111,13 @@ C
             DO i=1,2
                PHLIM(i)=EXT_LIM(i)
             ENDDO
-            NHBEA=NBMEXT
+C
+C---          Split each user bin into nsub bins of at most 5 MeV
+C---          (same flux), so that the cross section and the low
+C---          energy tables are evaluated on a fine grid
+C
+            nsub=INT((PHLIM(2)-PHLIM(1))/NBMEXT/0.005-0.001)+1
+            NHBEA=NBMEXT*nsub
             dp=(PHLIM(2)-PHLIM(1))/NHBEA
          ENDIF
       ENDIF
@@ -137,7 +144,7 @@ C
                flxdp=(DNIDX(p/EELEC)+DNCDX(p/EELEC))*dx/dp ! dN/dx - photon rate per one incident electron (E=p)
             ELSE IF(IBEATYP.EQ.2) THEN
                IF(IBMEXT.EQ.0) THEN
-                  flxdp=RBEAEXT(i)     ! The bin contents
+                  flxdp=RBEAEXT((i-1)/nsub+1) ! The bin contents
                ELSE
                   ipol=3
                   flxdp=DIVDIF(RBEAEXT(1),PBEAEXT(1),NBMEXT,p,ipol) ! interpolation between points

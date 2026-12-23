@@ -19,7 +19,7 @@ C...Local arrays and character variables.
  
 C...Stop program if this routine is ever called.
       WRITE(MSTU(11),5000)
-      IF(PYR(0).LT.10D0) STOP
+      IF(PYR(0).LT.10D0) STOP 3
       PARM(20)=PARM(1)
       VALUE(20)=VALUE(1)
  
@@ -2009,21 +2009,21 @@ C...Commonblocks.
         RMSS(19)=SQRT(XMA2)
       ELSE
         WRITE(MSTU(11),*) ' PYAPPS:: PSEUDOSCALAR MASS**2 < 0 '
-        STOP
+        STOP 3
       ENDIF
       ARG=XM02+0.15D0*XMG2-2D0*XTAU/3D0-XW*DTERM
       IF(ARG.GT.0D0) THEN
         RMSS(14)=SQRT(ARG)
       ELSE
         WRITE(MSTU(11),*) ' PYAPPS:: RIGHT STAU MASS**2 < 0 '
-        STOP
+        STOP 3
       ENDIF
       ARG=XM02+0.52D0*XMG2-XTAU/3D0-(0.5D0-XW)*DTERM
       IF(ARG.GT.0D0) THEN
         RMSS(13)=SQRT(ARG)
       ELSE
         WRITE(MSTU(11),*) ' PYAPPS::  LEFT STAU MASS**2 < 0 '
-        STOP
+        STOP 3
       ENDIF
       ARG=PYRNMQ(1,-(XBOT+XTOP)/3D0)
       IF(ARG.GT.0D0) THEN
@@ -10576,13 +10576,13 @@ C...Write first few errors, then be silent or stop program.
           WRITE(MSTU(11),5100) MERR-10,MSTU(31),CHMESS
           WRITE(MSTU(11),5200)
           IF(MERR.NE.17) CALL PYLIST(2)
-          STOP
+          STOP 3
         ENDIF
  
 C...Stop program in case of irreparable error.
       ELSE
         WRITE(MSTU(11),5300) MERR-20,MSTU(31),CHMESS
-        STOP
+        STOP 3
       ENDIF
  
 C...Formats for output.
@@ -10628,7 +10628,7 @@ C...Local array.
 C...Stop if no subprocesses on.
       IF(MINT(121).EQ.1.AND.MSTI(53).EQ.1) THEN
         WRITE(MSTU(11),5100)
-        STOP
+        STOP 3
       ENDIF
  
 C...Initial values for some counters.
@@ -10942,7 +10942,7 @@ C...Modifications by user to be put here.
 C...Stop program if this routine is ever called.
 C...You should not copy these lines to your own routine.
       WRITE(MSTU(11),5000)
-      IF(PYR(0).LT.10D0) STOP
+      IF(PYR(0).LT.10D0) STOP 3
  
 C...Format for error printout.
  5000 FORMAT(1X,'Error: you did not link your PYEVWT routine ',
@@ -14553,7 +14553,7 @@ C...Local variables.
       IF(PYH2XX.LT.0D0) THEN
         WRITE(MSTU(11),*) ' NEGATIVE WIDTH IN PYH2XX '
         WRITE(MSTU(11),*) XMI2,XMJ2,XMK2,GX2,GLR,XM1,XM2,XM3
-        STOP
+        STOP 3
       ENDIF
  
       RETURN
@@ -15599,7 +15599,7 @@ C...Identify incoming beam and target particles.
   160 CONTINUE
       IF(MINT(11).EQ.0) WRITE(MSTU(11),5000) CHBEAM(1:LEN(2))
       IF(MINT(12).EQ.0) WRITE(MSTU(11),5100) CHTARG(1:LEN(3))
-      IF(MINT(11).EQ.0.OR.MINT(12).EQ.0) STOP
+      IF(MINT(11).EQ.0.OR.MINT(12).EQ.0) STOP 3
  
 C...Identify choice of frame and input energies.
       CHINIT=' '
@@ -15714,11 +15714,11 @@ C...Frame defined by HEPRUP common block.
 C...Unknown frame. Error for too low CM energy.
       ELSE
         WRITE(MSTU(11),5800) CHFRAM(1:LEN(1))
-        STOP
+        STOP 3
       ENDIF
       IF(S.LT.PARP(2)**2) THEN
         WRITE(MSTU(11),5900) SQRT(S)
-        STOP
+        STOP 3
       ENDIF
  
 C...Formats for initialization and error information.
@@ -16427,13 +16427,13 @@ C...Count number of subprocesses on.
           ELSEIF(MINT(50).EQ.0.AND.ISUB.GE.91.AND.ISUB.LE.96.AND.
      &    MSUB(ISUB).EQ.1) THEN
             WRITE(MSTU(11),5200) ISUB,CHLH(MINT(41)),CHLH(MINT(42))
-            STOP
+            STOP 3
           ELSEIF(MSUB(ISUB).EQ.1.AND.ISET(ISUB).EQ.-1) THEN
             WRITE(MSTU(11),5300) ISUB
-            STOP
+            STOP 3
           ELSEIF(MSUB(ISUB).EQ.1.AND.ISET(ISUB).LE.-2) THEN
             WRITE(MSTU(11),5400) ISUB
-            STOP
+            STOP 3
           ELSEIF(MSUB(ISUB).EQ.1) THEN
             MINT(48)=MINT(48)+1
           ENDIF
@@ -16443,7 +16443,7 @@ C...Stop or raise warning flag if no subprocesses on.
         IF(MINT(121).EQ.1.AND.MINT(48).EQ.0) THEN
           IF(MSTP(127).NE.1) THEN
             WRITE(MSTU(11),5500)
-            STOP
+            STOP 3
           ELSE
             WRITE(MSTU(11),5700)
             MSTI(53)=1
@@ -16487,7 +16487,7 @@ C...Initialization finished.
       IF(MSAV48.EQ.0) THEN
         IF(MSTP(127).NE.1) THEN
           WRITE(MSTU(11),5500)
-          STOP
+          STOP 3
         ELSE
           WRITE(MSTU(11),5700)
           MSTI(53)=1
@@ -16781,7 +16781,7 @@ C...M1, M2, AND M3 ARE INDEPENDENT
         RMSS(3)=XM3
         IF(XM3.LE.0D0) THEN
           WRITE(MSTU(11),*) ' ERROR WITH M3 = ',XM3
-          STOP
+          STOP 3
         ENDIF
       ENDIF
  
@@ -17928,7 +17928,7 @@ C...Born level couplings in MSSM Higgs doublet sector.
         SQMHC=SQMA+SQMW
         IF(SQMH.GE.SQMZ.OR.MIN(SQMA,SQMHP,SQMHC).LE.0D0) THEN
           WRITE(MSTU(11),5000)
-          STOP
+          STOP 3
         ENDIF
         PMAS(35,1)=SQRT(SQMHP)
         PMAS(36,1)=SQRT(SQMA)
@@ -18658,7 +18658,7 @@ C...Decisions by user to be put here.
 C...Stop program if this routine is ever called.
 C...You should not copy these lines to your own routine.
       WRITE(MSTU(11),5000)
-      IF(PYR(0).LT.10D0) STOP
+      IF(PYR(0).LT.10D0) STOP 3
  
 C...Format for error printout.
  5000 FORMAT(1X,'Error: you did not link your PYKCUT routine ',
@@ -20882,7 +20882,7 @@ C...Check that PYDATA linked.
         WRITE(*,'(1X,A)')
      &  'Error: PYDATA has not been linked.'
         WRITE(*,'(1X,A)') 'Execution stopped!'
-        STOP
+        STOP 3
  
 C...Write current version number and current date+time.
       ELSE
@@ -22535,7 +22535,7 @@ C...Print summary table.
       IF(MINT(121).EQ.1.AND.NPOSI.EQ.0) THEN
         IF(MSTP(127).NE.1) THEN
           WRITE(MSTU(11),5900)
-          STOP
+          STOP 3
         ELSE
           WRITE(MSTU(11),6400)
           MSTI(53)=1
@@ -22917,7 +22917,7 @@ C...Add in extra D-term contributions.
   160   CONTINUE
         IF(RMSS(4)**2+DMU2.LT.0D0) THEN
           WRITE(MSTU(11),*) ' MU2 DRIVEN NEGATIVE '
-          STOP
+          STOP 3
         ENDIF
         SGNMU=SIGN(1D0,RMSS(4))
         RMSS(4)=SGNMU*SQRT(RMSS(4)**2+DMU2)
@@ -22933,7 +22933,7 @@ C...Add in extra D-term contributions.
         RMSS(14)=SIGN(SQRT(ABS(ARG)),ARG)
         IF( RMSS(19)**2 + DMA2 .LE. 50D0 ) THEN
           WRITE(MSTU(11),*) ' MA DRIVEN TOO LOW '
-          STOP
+          STOP 3
         ENDIF
         RMSS(19)=SQRT(RMSS(19)**2+DMA2)
         RMSS(6)=SQRT(RMSS(6)**2+DL2)
@@ -28055,7 +28055,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       WRITE(MSTU(11),*) ' XMST11,XMST22 = ',XMST11,XMST22
       WRITE(MSTU(11),*) ' XMSB11,XMSB22 = ',XMSB11,XMSB22
       WRITE(MSTU(11),*) ' STOP22,SBOT22 = ',STOP22,SBOT22
-      STOP
+      STOP 3
       END
  
 C*********************************************************************
@@ -30316,6 +30316,7 @@ C...Select mass for GVMD states (rejecting previous assignment).
         IF(PMM(1)+PMM(2)+PARP(104).GE.VINT(1)) THEN
           IF(LOOP3.LT.100.AND.(MINT(107).EQ.3.OR.MINT(108).EQ.3))
      &    GOTO 230
+          IF(LOOP.GE.1000) ISUB=0
           GOTO 100
         ENDIF
  
@@ -30383,6 +30384,7 @@ C...Select diffractive mass/masses according to dm^2/m^2.
 C..Additional mass factors, including resonance enhancement.
         IF(PDIF(3)+PDIF(4).GE.VINT(1)) THEN
           IF(LOOP3.LT.100) GOTO 260
+          IF(LOOP.GE.1000) ISUB=0
           GOTO 100
         ENDIF
         IF(ISUB.EQ.92) THEN
@@ -30732,7 +30734,7 @@ C...Check that weight not negative.
           WRITE(MSTU(11),5000) VIOL,NGEN(0,3)+1
           IF(MSTP(122).GE.1) WRITE(MSTU(11),5100) ISUB,VINT(21),
      &    VINT(22),VINT(23),VINT(26)
-          STOP
+          STOP 3
         ENDIF
       ELSE
         IF(VIOL.LT.MIN(-1D-3,VINT(109))) THEN
@@ -30790,7 +30792,7 @@ C...cross-section used in weighting.
           WRITE(MSTU(11),5300) VIOL,NGEN(0,3)+1
           IF(MSTP(122).GE.2) WRITE(MSTU(11),5100) ISUB,VINT(21),
      &    VINT(22),VINT(23),VINT(26)
-          STOP
+          STOP 3
         ENDIF
       ELSEIF(MSTP(123).EQ.1) THEN
         IF(VIOL.GT.VINT(108)) THEN
@@ -53611,7 +53613,7 @@ C...Stop program if this routine is ever called.
 C...You should not copy these lines to your own routine.
       NDECAY=ITAU+IORIG+KFORIG
       WRITE(MSTU(11),5000)
-      IF(PYR(0).LT.10D0) STOP
+      IF(PYR(0).LT.10D0) STOP 3
  
 C...Format for error printout.
  5000 FORMAT(1X,'Error: you did not link your PYTAUD routine ',
@@ -56322,7 +56324,7 @@ C...Stop execution if too many errors.
         IF(NERR.GE.10) THEN
           WRITE(MSTU(11),6300)
           CALL PYLIST(1)
-          STOP
+          STOP 3
         ENDIF
   180 CONTINUE
  
@@ -56515,7 +56517,7 @@ C...Listing of erroneous events, and first event of each type.
           IF(NERR.GE.10) THEN
             WRITE(MSTU(11),6300)
             CALL PYLIST(1)
-            STOP
+            STOP 3
           ENDIF
           IF(MTEST.GE.1.AND.(MERR.GE.1.OR.IEV.EQ.1)) THEN
             IF(MERR.GE.1) WRITE(MSTU(11),6400)
@@ -56805,7 +56807,7 @@ C...STOP
         ELSEIF(DI(1,1).LT.0D0.OR.DI(2,2).LT.0D0) THEN
           WRITE(MSTU(11),*) ' ERROR IN DIAGONALIZATION,'//
      &    ' NEGATIVE MASSES '
-          STOP
+          STOP 3
         ENDIF
         PMAS(PYCOMP(KSUSY1+IF),1)=SQRT(XMF12)
         PMAS(PYCOMP(KSUSY2+IF),1)=SQRT(XMF22)
@@ -62113,7 +62115,7 @@ C...Local variables
  
 C...Stop program if this routine is ever called.
       WRITE(MSTU(11),5000)
-      IF(PYR(0).LT.10D0) STOP
+      IF(PYR(0).LT.10D0) STOP 3
       UPV=XX+QQ
       DNV=XX+2D0*QQ
       USEA=XX+3D0*QQ
@@ -62153,7 +62155,7 @@ C...Local variables
  
 C...Stop program if this routine is ever called.
       WRITE(MSTU(11),5000)
-      IF(PYR(0).LT.10D0) STOP
+      IF(PYR(0).LT.10D0) STOP 3
       UPV=XX+QQ2
       DNV=XX+2D0*QQ2
       USEA=XX+3D0*QQ2
@@ -62188,7 +62190,7 @@ C...Commonblocks.
  
 C...Stop program if this routine is ever called.
       WRITE(MSTU(11),5000)
-      IF(PYR(0).LT.10D0) STOP
+      IF(PYR(0).LT.10D0) STOP 3
  
 C...Format for error printout.
  5000 FORMAT(1X,'Error: you did not link ISAJET correctly.'/
@@ -62271,7 +62273,7 @@ C...Assign default value.
  
 C...Stop program if this routine is ever called.
       WRITE(MSTU(11),5000)
-      IF(PYR(0).LT.10D0) STOP
+      IF(PYR(0).LT.10D0) STOP 3
  
 C...Format for error printout.
  5000 FORMAT(1X,'Error: you did not link ISAJET correctly.'/
