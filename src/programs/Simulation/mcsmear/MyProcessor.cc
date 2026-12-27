@@ -45,6 +45,7 @@ static pthread_t input_file_mutex_last_owner;
 // Random-trigger merge: events with fewer tagger hits than this were
 // recorded with the beam off and are skipped, never merged (0 = merge all)
 static int MERGE_MIN_TAGGER_HITS(5);
+static bool MERGE_TAG_KEEP_TRUE(false);
 static std::atomic<long> Nmerge_read(0);
 static std::atomic<long> Nmerge_skipped(0);
 
@@ -147,6 +148,9 @@ void MyProcessor::Init(void)
    app->SetDefaultParameter("MERGE:MIN_TAGGER_HITS", MERGE_MIN_TAGGER_HITS,
                             "skip random-trigger events with fewer tagger hits than this (beam off; default 5); 0 = merge all");
    jout << "MERGE_MIN_TAGGER_HITS = " << MERGE_MIN_TAGGER_HITS << endl;
+   app->SetDefaultParameter("MERGE:TAG_KEEP_TRUE", MERGE_TAG_KEEP_TRUE,
+                            "1 = the simulated tagger hit always stays; random tagger hits within the merge window before or after it in the same counter are dropped (default 0 = standard merge)");
+   jout << "MERGE_TAG_KEEP_TRUE = " << MERGE_TAG_KEEP_TRUE << endl;
 
    // enable on-the-fly bzip2 compression on output stream
    if (HDDM_USE_COMPRESSION == 0) {
@@ -687,6 +691,7 @@ void MyProcessor::Process(const std::shared_ptr<const JEvent>& event)
             if (RFiter->getJtag() == "TAGH")
                hddm_s_merger::set_t_shift_ns(-RFiter->getTsync());
          long nonfinite0 = hddm_s_merger::get_nonfinite_times_this_thread();
+         hddm_s_merger::set_tag_keep_true(MERGE_TAG_KEEP_TRUE);
          *record += *record2;
          if (hddm_s_merger::get_nonfinite_times_this_thread() != nonfinite0) {
             static std::mutex warned_mutex;
@@ -737,6 +742,9 @@ void MyProcessor::Finish(void)
       cout << " random-trigger merge: " << Nmerge_read << " events read, "
            << Nmerge_skipped << " skipped with fewer than "
            << MERGE_MIN_TAGGER_HITS << " tagger hits" << endl;
+   if (MERGE_TAG_KEEP_TRUE)
+      cout << " tagger keep-true merge: " << hddm_s_merger::get_tag_hidden_total()
+           << " random tagger hits dropped next to a simulated tagger hit" << endl;
    std::map<std::string, long> nonfinite = hddm_s_merger::get_nonfinite_time_counts();
    for (auto &nf : nonfinite)
       cout << " WARNING: " << nf.second << " random-trigger " << nf.first

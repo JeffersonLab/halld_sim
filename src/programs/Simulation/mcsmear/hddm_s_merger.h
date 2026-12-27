@@ -172,6 +172,12 @@ namespace hddm_s_merger {
 
    void truncate_hits(hddm_s::HDDM &record);
 
+   // MERGE:TAG_KEEP_TRUE: the simulated tagger hit of a counter with a truth hit always stays; random hits within the
+   // tagger merge window of it are dropped (counted in get_tag_hidden_total)
+   bool get_tag_keep_true();
+   void set_tag_keep_true(bool keep);
+   long get_tag_hidden_total();
+
    // Background (random-trigger) hits whose time is not finite, e.g. the NaN
    // ECAL times of some 2025-01 random-trigger files: they are merged as they
    // are (the data reconstructed with the same release keep them too), but

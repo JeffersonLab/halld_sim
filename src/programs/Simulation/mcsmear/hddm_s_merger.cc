@@ -24,6 +24,8 @@
 #include <map>
 #include <mutex>
 #include <string>
+#include <vector>
+#include <atomic>
 #include <hddm_s_merger.h>
 #include <mcsmear_config.h>
 
@@ -103,6 +105,23 @@ static thread_local int    tag_adc_max_hits(3);
 static thread_local int    tag_tdc_max_hits(8);
 static thread_local double tag_min_delta_t_ns(25.);
 static thread_local double tag_integration_window_ns(36.);
+// keep-true merge of tagger hits (MERGE:TAG_KEEP_TRUE): in a counter whose simulated photon has a truth hit, the simulated hit always stays and
+// every random-trigger hit within tag_min_delta_t_ns of it (before or after) is dropped, as for an event in the data whose true tag was recorded
+static thread_local bool   tag_keep_true(false);
+static thread_local std::vector<double> tag_protected_t;
+static std::atomic<long>   tag_hidden_total(0);
+template <class Channel> static void set_tag_protected(Channel &ch)
+{
+   tag_protected_t.clear();
+   if (!tag_keep_true)
+      return;
+   hddm_s::TaggerTruthHitList truths = ch.getTaggerTruthHits();
+   hddm_s::TaggerHitList hits = ch.getTaggerHits();
+   for (auto th = truths.begin(); th != truths.end(); ++th)
+      for (auto h = hits.begin(); h != hits.end(); ++h)
+         if (fabs(h->getT() - th->getT()) < 2.0)
+            tag_protected_t.push_back(h->getT());
+}
 
 static thread_local bool   enable_tpol_merging(true);
 static thread_local int    tpol_max_hits(1);
@@ -558,6 +577,18 @@ namespace hddm_s_merger {
 
    double get_tag_min_delta_t_ns() {
       return tag_min_delta_t_ns;
+   }
+
+   bool get_tag_keep_true() {
+      return tag_keep_true;
+   }
+
+   void set_tag_keep_true(bool keep) {
+      tag_keep_true = keep;
+   }
+
+   long get_tag_hidden_total() {
+      return tag_hidden_total;
    }
 
    void set_tag_min_delta_t_ns(double dt_ns) {
@@ -2025,7 +2056,9 @@ hddm_s::MicroChannelList &operator+=(hddm_s::MicroChannelList &dst,
          dst(iord).setRow(row);
          dst(iord).setE(TAGMSmearer::get_tagm_energy(column));
       }
+      set_tag_protected(dst(iord));
       dst(iord).getTaggerHits() += iter->getTaggerHits();
+      tag_protected_t.clear();
    }
    return dst;
 }
@@ -2055,7 +2088,9 @@ hddm_s::HodoChannelList &operator+=(hddm_s::HodoChannelList &dst,
          dst(iord).setCounterId(cid);
          dst(iord).setE(TAGHSmearer::get_tagh_energy(cid));
       }
+      set_tag_protected(dst(iord));
       dst(iord).getTaggerHits() += iter->getTaggerHits();
+      tag_protected_t.clear();
    }
    return dst;
 }
@@ -2071,6 +2106,14 @@ hddm_s::TaggerHitList &operator+=(hddm_s::TaggerHitList &dst,
       hddm_s_merger::count_nonfinite_time(t, "TaggerHit");
       double ti = tag_integration_window_ns;
       double dt = tag_min_delta_t_ns;
+      bool hidden = false;
+      for (double tp : tag_protected_t)
+         if (fabs(t - tp) < dt)
+            hidden = true;
+      if (hidden) {
+         ++tag_hidden_total;
+         continue;
+      }
       double newNpe = iter->getNpe();
       while (iord > 0 && dst(iord).getT() > t)
          --iord;
