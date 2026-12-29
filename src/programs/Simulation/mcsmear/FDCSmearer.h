@@ -29,6 +29,10 @@ class fdc_config_t
 		int gPlane = 9*(siter->getModule()-1) + 3*(siter->getLayer()-1) 
              		+ (siter->getPlane()-1);               // starts counting at 0
         int element = siter->getStrip();
+        // The second half of a split strip (85-108) is numbered strip + 1000 by the
+        // simulation; CCDB has one MC efficiency per strip, shared by both halves.
+        if (element > 1000)
+            element -= 1000;
 
         //cout << "module = " << siter->getModule() << " layer = " << siter->getLayer()
         //   << " plane = " << siter->getPlane() << " gPlane = " << gPlane 
