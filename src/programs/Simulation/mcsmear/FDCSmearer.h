@@ -142,6 +142,8 @@ class fdc_config_t
 		int gPlane = 9*(siter->getModule()-1) + 3*(siter->getLayer()-1) 
              		+ (siter->getPlane()-1);               // starts counting at 0
 		int element = siter->getStrip();
+		if (element > 1000)    // second half of a split strip (85-108): same channel table entry as the strip
+			element -= 1000;
 		const vector<double> &row = channel_raw_amp_thresholds.at(gPlane);
 		return (element >= 1 && element <= (int)row.size())? row[element-1] : FDC_RAW_AMP_THR_DEFAULT;
 	}

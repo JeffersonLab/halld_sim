@@ -412,7 +412,17 @@ void FDCSmearer::SmearEvent(hddm_s::HDDM *record)
                dy[it] = (tail ? fdc_config_t::FDC_STRIP_YSHIFT_TAILSIGMA : fdc_config_t::FDC_STRIP_YSHIFT_SIGMA) * n7(rng7);
             }
             double delta = (pl == 3 ? fdc_config_t::FDC_STRIP_YSHIFT_VSIGN : 1.) * 0.966 * dy[it] / 0.5;
-            auto qn = [&](int ds) { auto f = q7_qraw.find(std::make_tuple(pl, s + ds, it)); return f == q7_qraw.end() ? 0. : f->second; };
+            // neighbour charge; second halves of split strips are numbered 1085-1108, so the full strips 84 and 109
+            // border both halves of the split region
+            auto qat = [&](int sn) { auto f = q7_qraw.find(std::make_tuple(pl, sn, it)); return f == q7_qraw.end() ? 0. : f->second; };
+            auto qn = [&](int ds) {
+               int sn = s + ds;
+               if (sn == 1084) sn = 84;
+               else if (sn == 1109) sn = 109;
+               double q = qat(sn);
+               if ((s == 84 && ds == 1) || (s == 109 && ds == -1)) q += qat(sn + 1000);
+               return q;
+            };
             double q0 = e.second, q1 = std::max(0., q0 - delta * (qn(1) - qn(-1)) / 2.);
             q7_scale[e.first] = (q0 > 0) ? q1 / q0 : 1.;
          }
