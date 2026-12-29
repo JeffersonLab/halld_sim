@@ -40,6 +40,7 @@ int QUIT = 0;
 std::map<hddm_s::istream*,double> files2merge;
 std::map<hddm_s::istream*,hddm_s::streamposition> start2merge;
 std::map<hddm_s::istream*,int> skip2merge;
+std::map<hddm_s::istream*,std::string> names2merge;
 
 using namespace jana;
 
@@ -147,6 +148,7 @@ void ParseCommandLineArguments(int narg, char* argv[], mcsmear_config_t *config)
             start2merge[istr] = stin.getPosition();
             files2merge[istr] = wgt;
             skip2merge[istr] = skip;
+            names2merge[istr] = filename.substr(0, colon);
             std::fill(ptr, ptr + strlen(ptr), '-');
             continue;
          }

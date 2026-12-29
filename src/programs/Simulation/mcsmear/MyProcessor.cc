@@ -8,6 +8,9 @@
 #include <cmath>
 #include <vector>
 #include <map>
+#include <memory>
+#include <atomic>
+#include <mutex>
 #include <JANA/Geometry/JGeometryManager.h>
 
 
@@ -31,11 +34,35 @@ extern char *OUTFILENAME;
 extern std::map<hddm_s::istream*,double> files2merge;
 extern std::map<hddm_s::istream*,hddm_s::streamposition> start2merge;
 extern std::map<hddm_s::istream*,int> skip2merge;
+extern std::map<hddm_s::istream*,std::string> names2merge;
 
 static pthread_mutex_t output_file_mutex;
 static pthread_t output_file_mutex_last_owner;
 static pthread_mutex_t input_file_mutex;
 static pthread_t input_file_mutex_last_owner;
+
+// Random-trigger merge: events with fewer tagger hits than this were
+// recorded with the beam off and are skipped, never merged (0 = merge all)
+static int MERGE_MIN_TAGGER_HITS(5);
+static std::atomic<long> Nmerge_read(0);
+static std::atomic<long> Nmerge_skipped(0);
+
+// Run whose start the shared merge input streams were last positioned for.
+// BeginRun runs once in every thread (the merger configuration is
+// thread_local), but the merge input streams are shared by all threads.
+static int merge_positioned_run(-1);
+
+static int CountTaggerHits(hddm_s::HDDM &rec)
+{
+   int n = 0;
+   hddm_s::HodoChannelList hodo = rec.getHodoChannels();
+   for (auto it = hodo.begin(); it != hodo.end(); ++it)
+      n += it->getTaggerHits().size();
+   hddm_s::MicroChannelList micro = rec.getMicroChannels();
+   for (auto it = micro.begin(); it != micro.end(); ++it)
+      n += it->getTaggerHits().size();
+   return n;
+}
 
 #include <JANA/Calibrations/JCalibration.h>
 //static JCalibration *jcalib=NULL;
@@ -116,6 +143,9 @@ void MyProcessor::Init(void)
                           "Turn on/off automatic integrity checking on the"
                           " output HDDM stream."
                           " Set to \"0\" to turn off (it's on by default)");
+   app->SetDefaultParameter("MERGE:MIN_TAGGER_HITS", MERGE_MIN_TAGGER_HITS,
+                            "skip random-trigger events with fewer tagger hits than this (beam off; default 5); 0 = merge all");
+   jout << "MERGE_MIN_TAGGER_HITS = " << MERGE_MIN_TAGGER_HITS << endl;
 
    // enable on-the-fly bzip2 compression on output stream
    if (HDDM_USE_COMPRESSION == 0) {
@@ -180,49 +210,63 @@ void MyProcessor::BeginRun(const std::shared_ptr<const JEvent>& event)
     // we check to see if the variation is set and if it contains the string "mc".
     // Note that for now, we only print a warning and do not exit immediately.
     // It might be advisable to apply some tougher love.
-   auto locRunNumber = event->GetRunNumber();
-    if(locCheckCCDBContext) {
-        // only do this once per brun record
-        locCheckCCDBContext = true;
+        double ecal_installed = 0;
 
-        // load the CCDB context
-        auto app =  event->GetJApplication();
-        auto run_number = event->GetRunNumber();
-        JCalibration* jcalib = app->GetService<JCalibrationManager>()->GetJCalibration(run_number);
-    
-        string context = jcalib->GetContext();
-      
-        jout << "checking context = " << context << endl;
-
-        // Really we should parse the context string, but since "mc" shouldn't show up
-        // outside of the context, we just search the whole string.
-        // Also make sure that the variation is being set
-        if( (context.find("variation") == string::npos) || (context.find("mc") == string::npos) ) {
-            PrintCCDBWarning(context);
-        }
-
-        std::map<string, float> parms;
-        jcalib->Get("TOF/tof_parms", parms);
-        hddm_s_merger::set_ftof_min_delta_t_ns(parms.at("TOF_TWO_HIT_RESOL"));
-        jcalib->Get("FDC/fdc_parms", parms);
-        hddm_s_merger::set_fdc_wires_min_delta_t_ns(parms.at("FDC_TWO_HIT_RESOL"));
-        jcalib->Get("START_COUNTER/start_parms", parms);
-        hddm_s_merger::set_stc_min_delta_t_ns(parms.at("START_TWO_HIT_RESOL"));
-        jcalib->Get("BCAL/bcal_parms", parms);
-        hddm_s_merger::set_bcal_min_delta_t_ns(parms.at("BCAL_TWO_HIT_RESOL"));
-        jcalib->Get("FCAL/fcal_parms", parms);
-        hddm_s_merger::set_fcal_min_delta_t_ns(parms.at("FCAL_TWO_HIT_RESOL"));
-    }
-   
+	auto locRunNumber = event->GetRunNumber();
+	
+	if(locCheckCCDBContext) {
+	  // only do this once per brun record
+	  locCheckCCDBContext = true;
+	  
+	  // load the CCDB context
+	  auto app =  event->GetJApplication();
+	  auto run_number = event->GetRunNumber();
+	  JCalibration* jcalib = app->GetService<JCalibrationManager>()->GetJCalibration(run_number);
+	  
+	  string context = jcalib->GetContext();
+	  
+	  jout << "checking context = " << context << endl;
+	  
+	  // Really we should parse the context string, but since "mc" shouldn't show up
+	  // outside of the context, we just search the whole string.
+	  // Also make sure that the variation is being set
+	  if( (context.find("variation") == string::npos) || (context.find("mc") == string::npos) ) {
+	    PrintCCDBWarning(context);
+	  }
+	  
+	  std::map<string, float> parms;
+	  jcalib->Get("TOF/tof_parms", parms);
+	  hddm_s_merger::set_ftof_min_delta_t_ns(parms.at("TOF_TWO_HIT_RESOL"));
+	  jcalib->Get("FDC/fdc_parms", parms);
+	  hddm_s_merger::set_fdc_wires_min_delta_t_ns(parms.at("FDC_TWO_HIT_RESOL"));
+	  jcalib->Get("START_COUNTER/start_parms", parms);
+	  hddm_s_merger::set_stc_min_delta_t_ns(parms.at("START_TWO_HIT_RESOL"));
+	  jcalib->Get("BCAL/bcal_parms", parms);
+	  hddm_s_merger::set_bcal_min_delta_t_ns(parms.at("BCAL_TWO_HIT_RESOL"));
+	  jcalib->Get("FCAL/fcal_parms", parms);
+	  hddm_s_merger::set_fcal_min_delta_t_ns(parms.at("FCAL_TWO_HIT_RESOL"));
+	  
+	  jcalib->Get("ECAL/install_status", ecal_installed); 
+	  
+	}
+	
 
 	// load configuration parameters for all the detectors
-    pthread_mutex_lock(&smearer_mutex);
-    smearer_mutex_last_owner = pthread_self();
-
+	pthread_mutex_lock(&smearer_mutex);
+	smearer_mutex_last_owner = pthread_self();
+	
 	if(smearer != NULL)
-		delete smearer;
+	  delete smearer;
+	
+        if(ecal_installed < 0.5){ // exclude ECAL
+          cout << "ECAL is not installed in this run  = " << endl;
+          // Since DETECTORS_TO_LOAD="all" uses all sub-detectoctors listed in smear.cc, just use this list and exclude the ECAL         
+          config->DETECTORS_TO_LOAD = "BCAL,FCAL,CDC,FDC,TOF,START,TAGH,TAGM,PS,PSC,TPOL,DIRC,CCAL,FMWPC,CTOF,TRD";
+        }
+	
 	smearer = new Smear(config, event, config->DETECTORS_TO_LOAD);
-
+	
+	
 #ifdef HAVE_RCDB
 	// Pull configuration parameters from RCDB
 	bool haveRCDBConfigFile = false;
@@ -230,21 +274,23 @@ void MyProcessor::BeginRun(const std::shared_ptr<const JEvent>& event)
 	  haveRCDBConfigFile = config->ParseRCDBConfigFile(locRunNumber);
 	}
 	if(haveRCDBConfigFile) {
-
+	  
 	        const double fadc250_period_ns(4.);
 	        const double fadc125_period_ns(8.);
 		
 		// Default parameters
 
 		int cdc_npeak     =  1;
-		double cdc_nw     =  179.;
+		double cdc_nw     =  200.;
 
-		int fdc_nhits     =  100;
+                // cathode strips fa125 readout
 		int fdc_npeak     =  1;
-		double fdc_width  =  80.;
-		double fdc_ie     =  16;
-		double fdc_pg     =  4;
+		double fdc_nw  =  80.;
 
+		// wires f1tdc readout
+		int fdc_nhits     =  100;
+		double fdc_width = 50;
+		
 		int stc_npeak     =  3;
 		int stc_nhits     =  8;
 		double stc_width  =  80;
@@ -293,28 +339,28 @@ void MyProcessor::BeginRun(const std::shared_ptr<const JEvent>& event)
 		  cdc_nw      =  config->readout["CDC"].at("NW");
 		}
 
-		double cdc_gate = (cdc_nw - 21) * fadc125_period_ns;   
+		// first 16 and last 20 samples are used for data processing
+		double cdc_gate = (cdc_nw - 36) * fadc125_period_ns;   
 
 		hddm_s_merger::set_cdc_max_hits(cdc_npeak);
-		hddm_s_merger::set_cdc_integration_window_ns(cdc_gate);
+		hddm_s_merger::set_cdc_readout_window_ns(cdc_gate);
 		
 
 
 		// hits merging / truncation parameters for the FDC
 		if(config->readout["FDC"].size() > 0){
 		  fdc_nhits  =  config->readout["FDC"].at("NHITS");
+		  fdc_width = config->readout["FDC"].at("WIDTH");
 		  fdc_npeak  =  config->readout["FDC"].at("NPEAK");
-		  fdc_width  =  config->readout["FDC"].at("WIDTH");
-		  fdc_ie     =  config->readout["FDC"].at("IE");
-		  fdc_pg     =  config->readout["FDC"].at("PG");
+		  fdc_nw  =  config->readout["FDC"].at("NW");
 		}
 
-		double fdc_gate = (fdc_ie + fdc_pg) * fadc125_period_ns;
+		double fdc_gate = (fdc_nw - 36) * fadc125_period_ns;
 
 		hddm_s_merger::set_fdc_wires_max_hits(fdc_nhits);
 		hddm_s_merger::set_fdc_wires_min_delta_t_ns(fdc_width + 5.);
 		hddm_s_merger::set_fdc_strips_max_hits(fdc_npeak);
-		hddm_s_merger::set_fdc_strips_integration_window_ns(fdc_gate);
+		hddm_s_merger::set_fdc_strips_readout_window_ns(fdc_gate);
 
 
 
@@ -473,9 +519,12 @@ void MyProcessor::BeginRun(const std::shared_ptr<const JEvent>& event)
 
 #endif  // HAVE_RCDB
 
-    // fast forward any merger input files over skipped events
-    std::map<hddm_s::istream*,hddm_s::streamposition>::iterator iter;
-    for (iter = start2merge.begin(); iter != start2merge.end(); ++iter) {
+    // fast forward any merger input files over skipped events, once per
+    // run: a later thread repeating this would rewind the shared streams
+    // to the start of the file for all threads
+    if (merge_positioned_run != locRunNumber) {
+      std::map<hddm_s::istream*,hddm_s::streamposition>::iterator iter;
+      for (iter = start2merge.begin(); iter != start2merge.end(); ++iter) {
         hddm_s::HDDM record2;
 
         iter->first->setPosition(start2merge.at(iter->first));
@@ -488,6 +537,8 @@ void MyProcessor::BeginRun(const std::shared_ptr<const JEvent>& event)
 		}
 
         skip2merge[iter->first] = 0;
+      }
+      merge_positioned_run = locRunNumber;
     }
 
     hddm_s_merger::set_config_run_loaded(locRunNumber);
@@ -541,30 +592,57 @@ void MyProcessor::Process(const std::shared_ptr<const JEvent>& event)
          count = gDRandom.Poisson(iter->second);
       }
       for (int i=0; i < count; ++i) {
-         hddm_s::HDDM record2;
-         if (!(*iter->first >> record2)) {
-            //pthread_mutex_lock(&input_file_mutex);
-            //input_file_mutex_last_owner = pthread_self();
-            iter->first->setPosition(start2merge.at(iter->first));
-            if (!(*iter->first >> record2)) {
+         std::unique_ptr<hddm_s::HDDM> record2;
+         for (long ntries = 0; ; ++ntries) {
+            record2.reset(new hddm_s::HDDM);
+            if (!(*iter->first >> *record2)) {
+               //pthread_mutex_lock(&input_file_mutex);
+               //input_file_mutex_last_owner = pthread_self();
+               iter->first->setPosition(start2merge.at(iter->first));
+               if (!(*iter->first >> *record2)) {
+                  //pthread_mutex_unlock(&input_file_mutex);
+                  std::cerr << "Trying to merge from empty input file, "
+                            << "cannot continue!" << std::endl;
+                  exit(-1);
+               }
                //pthread_mutex_unlock(&input_file_mutex);
-               std::cerr << "Trying to merge from empty input file, "
-                         << "cannot continue!" << std::endl;
+            }
+            ++Nmerge_read;
+            if (CountTaggerHits(*record2) >= MERGE_MIN_TAGGER_HITS)
+               break;
+            ++Nmerge_skipped;
+            if (ntries > 10000000) {
+               std::cerr << "No random-trigger event with at least "
+                         << MERGE_MIN_TAGGER_HITS << " tagger hits found "
+                         << "in the merge input file, cannot continue!"
+                         << std::endl;
                exit(-1);
             }
-            //pthread_mutex_unlock(&input_file_mutex);
          }
          
          if(config->MERGE_TAGGER_HITS == false) {
          	hddm_s_merger::set_tag_merging(false);
          }
          hddm_s_merger::set_t_shift_ns(0);
-         hddm_s::RFsubsystemList RFtimes = record2.getRFsubsystems();
+         hddm_s::RFsubsystemList RFtimes = record2->getRFsubsystems();
          hddm_s::RFsubsystemList::iterator RFiter;
          for (RFiter = RFtimes.begin(); RFiter != RFtimes.end(); ++RFiter)
             if (RFiter->getJtag() == "TAGH")
                hddm_s_merger::set_t_shift_ns(-RFiter->getTsync());
-         *record += record2;
+         long nonfinite0 = hddm_s_merger::get_nonfinite_times_this_thread();
+         *record += *record2;
+         if (hddm_s_merger::get_nonfinite_times_this_thread() != nonfinite0) {
+            static std::mutex warned_mutex;
+            static std::map<hddm_s::istream*, bool> warned;
+            std::lock_guard<std::mutex> lock(warned_mutex);
+            if (!warned[iter->first]) {
+               warned[iter->first] = true;
+               std::cerr << "mcsmear WARNING: random-trigger file "
+                         << names2merge[iter->first] << " contains hits "
+                         << "with a non-finite time; they are merged as they "
+                         << "are (totals at the end of the job)" << std::endl;
+            }
+         }
       }
    }
 
@@ -593,8 +671,16 @@ void MyProcessor::Finish(void)
       ofs->close();
       cout << endl << "Closed HDDM file" << endl;
    }
-   cout << " " << Nevents_written << " event written to " << OUTFILENAME
+   cout << " " << Nevents_written.load() << " event written to " << OUTFILENAME
         << endl;
+   if (files2merge.size() > 0)
+      cout << " random-trigger merge: " << Nmerge_read << " events read, "
+           << Nmerge_skipped << " skipped with fewer than "
+           << MERGE_MIN_TAGGER_HITS << " tagger hits" << endl;
+   std::map<std::string, long> nonfinite = hddm_s_merger::get_nonfinite_time_counts();
+   for (auto &nf : nonfinite)
+      cout << " WARNING: " << nf.second << " random-trigger " << nf.first
+           << " hits with a non-finite time were merged" << endl;
    
    return; //NOERROR;
 }

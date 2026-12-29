@@ -1,9 +1,11 @@
 #include "TAGHSmearer.h"
 #include "DANA/DEvent.h"
 
-tagh_config_t *tagh_config_instance(0);
+// one configuration per thread: each thread's smearer publishes its own config here,
+// so a thread never reads a map another thread is filling or has freed
+thread_local tagh_config_t *tagh_config_instance(0);
 
-static int RANDOMIZE_ETAG_IN_EBIN(0);
+static thread_local int RANDOMIZE_ETAG_IN_EBIN(0);
 
 //-----------
 // tagh_config_t  (constructor)

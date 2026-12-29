@@ -126,12 +126,13 @@ class bcal_index{
       
       bcal_index(unsigned int module, unsigned int layer,
                  unsigned int sector, unsigned int incident_id,
-                 EndType end)
+                 EndType end, unsigned int pulse = 0)
        : module(module),
          layer(layer),
          sector(sector),
          incident_id(incident_id),
-         end(end)
+         end(end),
+         pulse(pulse)
       {}
    
       unsigned int module;
@@ -139,6 +140,7 @@ class bcal_index{
       unsigned int sector;
       unsigned int incident_id;
       EndType end;
+      unsigned int pulse;  // separate pulses of one incident particle in one cell (further apart than BCAL_TWO_HIT_RESO)
       
       bool operator<(const bcal_index &idx) const {
          if (module < idx.module)
@@ -159,7 +161,9 @@ class bcal_index{
             return false;
          if ((end==kUp) && (idx.end==kDown))
             return true;
-         return false;
+         if (end != idx.end)
+            return false;
+         return pulse < idx.pulse;
       }
 };
 
@@ -312,6 +316,8 @@ class BCALSmearer : public Smearer
 		void ApplySamplingFluctuations(map<bcal_index,
            		                       CellHits> &SiPMHits,
                    		               vector<IncidentParticle_t> &incident_particles);
+		void AddSiPMPulse(map<bcal_index, CellHits> &SiPMHits, bcal_index idx,
+		                  double Etruth, double E, double t, CellHits::EndType end);
 		void MergeHits(map<bcal_index, CellHits> &SiPMHits, double Resolution);
 		void ApplyPoissonStatistics(map<bcal_index, CellHits> &SiPMHits);
 		void SortSiPMHits(map<bcal_index,

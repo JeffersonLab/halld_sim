@@ -22,6 +22,8 @@ class tagm_config_t
 };
 
 
+extern thread_local tagm_config_t *tagm_config_instance;
+
 class TAGMSmearer : public Smearer
 {
   public:
@@ -29,6 +31,8 @@ class TAGMSmearer : public Smearer
 		tagm_config = new tagm_config_t(event);
 	}
 	~TAGMSmearer() {
+		if (tagm_config_instance == tagm_config)
+			tagm_config_instance = 0;
 		delete tagm_config;
 	}
 	

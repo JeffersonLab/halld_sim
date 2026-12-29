@@ -101,6 +101,35 @@ int inline BCALSmearer::GetCalibIndex(int module, int layer, int sector) {
 
 
 //-----------
+// AddSiPMPulse
+//-----------
+void BCALSmearer::AddSiPMPulse(map<bcal_index, CellHits> &SiPMHits, bcal_index idx,
+                               double Etruth, double E, double t, CellHits::EndType end)
+{
+   /// Add one truth hit (truth energy in GeV, attenuated energy in MeV, time at the sensor in ns) to the pulses of
+   /// its cell end and incident particle: into the first pulse within BCAL_TWO_HIT_RESO (energies added, earlier
+   /// time kept), else as a new pulse.
+   for (idx.pulse = 0; ; ++idx.pulse) {
+      map<bcal_index, CellHits>::iterator it = SiPMHits.find(idx);
+      if (it == SiPMHits.end()) {
+         CellHits &cellhits = SiPMHits[idx];
+         cellhits.Etruth = Etruth;
+         cellhits.E = E;
+         cellhits.t = t;
+         cellhits.end = end;
+         return;
+      }
+      if (fabs(it->second.t - t) < bcal_config->BCAL_TWO_HIT_RESO) {
+         it->second.Etruth += Etruth;
+         it->second.E += E;
+         if (t < it->second.t)
+            it->second.t = t;
+         return;
+      }
+   }
+}
+
+//-----------
 // GetSiPMHits
 //-----------
 void BCALSmearer::GetSiPMHits(hddm_s::HDDM *record,
@@ -155,20 +184,16 @@ void BCALSmearer::GetSiPMHits(hddm_s::HDDM *record,
      //double attenuation_L1=-1., attenuation_L2=-1.;  // these parameters are ignored for now
      //bcal_config->GetAttenuationParameters(table_id, attenuation_length, attenuation_L1, attenuation_L2);
     
-     // Get reference to existing CellHits, or create one if it doesn't exist
-     CellHits &cellhitsup = SiPMHits[idxup];
-     cellhitsup.Etruth = iter->getE(); // Energy deposited in the cell in GeV
-     //cellhitsup.E = iter->getE()*exp(-dist_up/attenuation_length)*1000.; // in attenuated MeV
-     cellhitsup.E = iter->getE()*exp(-dist_up/bcal_config->BCAL_ATTENUATION_LENGTH)*1000.; // in attenuated MeV
-     cellhitsup.t = iter->getT() + dist_up/cEff; // in ns
-     cellhitsup.end = CellHits::kUp; // Keep track of BCal end
-
-     // Get reference to existing CellHits, or create one if it doesn't exist
-     CellHits &cellhitsdn = SiPMHits[idxdn];
-     cellhitsdn.Etruth = iter->getE(); // Energy deposited in the cell in GeV
-     cellhitsdn.E = iter->getE()*exp(-dist_dn/bcal_config->BCAL_ATTENUATION_LENGTH)*1000.; // in attenuated MeV
-     cellhitsdn.t = iter->getT() + dist_dn/cEff; // in ns
-     cellhitsdn.end = CellHits::kDown; // Keep track of BCal end
+     // Several truth hits of one incident particle in one cell (HDGeant4 keeps hits further apart than its two-hit
+     // resolution separate): follow the rule this smearer applies to hits of different particles (MergeHits,
+     // SortSiPMHits). Within BCAL_TWO_HIT_RESO of an existing pulse the energies are added and the earlier time is
+     // kept; further apart the hit becomes a separate pulse. Assigning the hit to the existing entry would replace it.
+     AddSiPMPulse(SiPMHits, idxup, iter->getE(),
+                  iter->getE()*exp(-dist_up/bcal_config->BCAL_ATTENUATION_LENGTH)*1000., // in attenuated MeV
+                  iter->getT() + dist_up/cEff, CellHits::kUp);                            // in ns
+     AddSiPMPulse(SiPMHits, idxdn, iter->getE(),
+                  iter->getE()*exp(-dist_dn/bcal_config->BCAL_ATTENUATION_LENGTH)*1000.,
+                  iter->getT() + dist_dn/cEff, CellHits::kDown);
    }
 
    // Loop over incident particle list
