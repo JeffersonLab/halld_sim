@@ -20,6 +20,7 @@ using namespace std;
 
 #include "MyProcessor.h"
 #include "hddm_s_merger.h"
+#include "FDCSplitAssign.h"
 #include "DANA/DEvent.h"
 
 #include <JANA/JEvent.h>
@@ -46,6 +47,16 @@ static pthread_t input_file_mutex_last_owner;
 static int MERGE_MIN_TAGGER_HITS(5);
 static std::atomic<long> Nmerge_read(0);
 static std::atomic<long> Nmerge_skipped(0);
+
+// Split FDC cathode strips (85-108): random-trigger files written before the split-strip numbering carry both halves of a strip
+// under one number. With MERGE:FDC_SPLIT_ASSIGN=1 (default) each such hit is put on its half (FDCSplitAssign.h) before the merge.
+// The assignment switches itself off for a random-trigger file at the first event of that file that carries a strip number above
+// 1000 (file already written with the split numbering); MERGE:FDC_SPLIT_ASSIGN=0 switches it off for all files.
+static int MERGE_FDC_SPLIT_ASSIGN(1);
+static std::mutex fdc_split_mutex;
+static std::map<hddm_s::istream*, bool> fdc_split_labeled;   // file seen with the split numbering
+static fdc_split_assign_counts fdc_split_counts;
+static long fdc_split_events(0);
 
 // Run whose start the shared merge input streams were last positioned for.
 // BeginRun runs once in every thread (the merger configuration is
@@ -146,6 +157,10 @@ void MyProcessor::Init(void)
    app->SetDefaultParameter("MERGE:MIN_TAGGER_HITS", MERGE_MIN_TAGGER_HITS,
                             "skip random-trigger events with fewer tagger hits than this (beam off; default 5); 0 = merge all");
    jout << "MERGE_MIN_TAGGER_HITS = " << MERGE_MIN_TAGGER_HITS << endl;
+   app->SetDefaultParameter("MERGE:FDC_SPLIT_ASSIGN", MERGE_FDC_SPLIT_ASSIGN,
+                            "put hits of the split FDC cathode strips 85-108 of random-trigger events on their half (bottom = strip+1000) "
+                            "before the merge; switches itself off for a file whose events already carry strips > 1000 (default 1); 0 = off");
+   jout << "MERGE_FDC_SPLIT_ASSIGN = " << MERGE_FDC_SPLIT_ASSIGN << endl;
 
    // enable on-the-fly bzip2 compression on output stream
    if (HDDM_USE_COMPRESSION == 0) {
@@ -620,6 +635,36 @@ void MyProcessor::Process(const std::shared_ptr<const JEvent>& event)
             }
          }
          
+         if (MERGE_FDC_SPLIT_ASSIGN) {
+            bool labeled;
+            {
+               std::lock_guard<std::mutex> lock(fdc_split_mutex);
+               labeled = fdc_split_labeled[iter->first];
+            }
+            if (!labeled && fdc_split_numbering_present(*record2)) {
+               std::lock_guard<std::mutex> lock(fdc_split_mutex);
+               if (!fdc_split_labeled[iter->first]) {
+                  fdc_split_labeled[iter->first] = true;
+                  hddm_s::PhysicsEventList pev2 = record2->getPhysicsEvents();
+                  std::cout << " FDC split-strip half assignment switched off for random-trigger file "
+                            << names2merge[iter->first] << ": it carries the split numbering (strip > 1000 in event "
+                            << ((pev2.size() > 0)? pev2(0).getEventNo() : -1) << ")" << std::endl;
+               }
+               labeled = true;
+            }
+            if (!labeled) {
+               fdc_split_assign_counts c;
+               assign_fdc_split_halves(*record2, [](){ return gDRandom.Uniform(); }, c);
+               std::lock_guard<std::mutex> lock(fdc_split_mutex);
+               fdc_split_counts.triplet += c.triplet;
+               fdc_split_counts.wire_only += c.wire_only;
+               fdc_split_counts.strip_only += c.strip_only;
+               fdc_split_counts.drawn += c.drawn;
+               fdc_split_counts.split_elements += c.split_elements;
+               ++fdc_split_events;
+            }
+         }
+
          if(config->MERGE_TAGGER_HITS == false) {
          	hddm_s_merger::set_tag_merging(false);
          }
@@ -677,6 +722,13 @@ void MyProcessor::Finish(void)
       cout << " random-trigger merge: " << Nmerge_read << " events read, "
            << Nmerge_skipped << " skipped with fewer than "
            << MERGE_MIN_TAGGER_HITS << " tagger hits" << endl;
+   if (files2merge.size() > 0 && MERGE_FDC_SPLIT_ASSIGN) {
+      long n = fdc_split_counts.triplet + fdc_split_counts.wire_only + fdc_split_counts.strip_only + fdc_split_counts.drawn;
+      cout << " FDC split-strip half assignment: " << fdc_split_events << " random-trigger events, " << n
+           << " hits on strips 85-108: wire + other strip " << fdc_split_counts.triplet << ", wire only " << fdc_split_counts.wire_only
+           << ", other strip only " << fdc_split_counts.strip_only << ", drawn " << fdc_split_counts.drawn << "; "
+           << fdc_split_counts.split_elements << " strip elements divided between the halves" << endl;
+   }
    std::map<std::string, long> nonfinite = hddm_s_merger::get_nonfinite_time_counts();
    for (auto &nf : nonfinite)
       cout << " WARNING: " << nf.second << " random-trigger " << nf.first
