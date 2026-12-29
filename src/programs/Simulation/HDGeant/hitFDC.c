@@ -48,6 +48,8 @@ static int   WIRES_PER_PLANE       =96;
 static float WIRE_SPACING          =1.0;
 static float U_OF_WIRE_ZERO        =0;//(-((WIRES_PER_PLANE-1.)*WIRE_SPACING)/2)
 static float STRIPS_PER_PLANE      =192;
+static int   SPLIT_STRIPS_PER_PLANE =24;
+static int   SPLIT_STRIP_OFFSET    =1000;
 static float STRIP_SPACING         =0.5;
 static float U_OF_STRIP_ZERO       =0;//  (-((STRIPS_PER_PLANE-1.)*STRIP_SPACING)/2)
 static float STRIP_GAP             =0.1;
@@ -274,7 +276,13 @@ void AddFDCCathodeHits(int PackNo,float xwire,float avalanche_y,float tdrift,
       if ((strip > 0) 
       && (check_radius>strip_dead_zone_radius[PackNo]) 
       && (strip <= STRIPS_PER_PLANE)){
-    int mark = (chamber<<20) + (plane<<10) + strip;
+    /* The central SPLIT_STRIPS_PER_PLANE strips (85-108) are cut in two at the
+       beam line and read out from both ends as separate channels. The half at
+       positive cathode_v (plane 1) or negative cathode_v (plane 3) is written
+       out as strip number + SPLIT_STRIP_OFFSET, as in HDGeant4. */
+    int half = (abs(2*strip - (int)STRIPS_PER_PLANE - 1) < SPLIT_STRIPS_PER_PLANE
+                && ((plane == 1)? cathode_v > 0 : cathode_v < 0));
+    int mark = (chamber<<20) + (half<<15) + (plane<<10) + strip;
     void** cathodeTwig = getTwig(&forwardDCTree, mark);
     if (*cathodeTwig == 0){
       s_ForwardDC_t* fdc = *cathodeTwig = make_s_ForwardDC();
@@ -282,7 +290,7 @@ void AddFDCCathodeHits(int PackNo,float xwire,float avalanche_y,float tdrift,
       s_FdcCathodeStrips_t* strips = make_s_FdcCathodeStrips(1);
       strips->mult = 1;
       strips->in[0].plane = plane;
-      strips->in[0].strip = strip;
+      strips->in[0].strip = strip + half*SPLIT_STRIP_OFFSET;
       strips->in[0].fdcCathodeTruthHits = chits
         = make_s_FdcCathodeTruthHits(MAX_HITS);
       chambers->mult = 1;

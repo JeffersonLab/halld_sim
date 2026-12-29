@@ -712,13 +712,17 @@ void GlueXPrimaryGeneratorAction::GenerateBeamPhoton(TVector3 &pgamma, TVector3 
    double yemittance = xemittance / 2.5; // nominal, should be checked
    double xspotsize = fCobremsGenerator->getCollimatorSpotrms() * m;
    double yspotsize = xspotsize; // nominal, should be checked
-   double thxBeam = (xemittance / xspotsize) * sqrt(-2 * log(RAND.Rndm()));
-   double thyBeam = (yemittance / yspotsize) * sqrt(-2 * log(RAND.Rndm()));
+   double phiBeam = twopi * RAND.Rndm();     // signed gaussian projections, as in HDGeant4 GlueXPhotonBeamGenerator
+   double rhoBeam = sqrt(-2 * log(RAND.Rndm()));
+   double thxBeam = (xemittance / xspotsize) * rhoBeam * cos(phiBeam);
+   double thyBeam = (yemittance / yspotsize) * rhoBeam * sin(phiBeam);
 
    double raddz = fCobremsGenerator->getTargetThickness() * m;
    double varMS = fCobremsGenerator->Sigma2MS(raddz * RAND.Rndm());
-   double thxMS = sqrt(-2 * varMS * log(RAND.Rndm()));
-   double thyMS = sqrt(-2 * varMS * log(RAND.Rndm()));
+   double rhoMS = sqrt(-2 * varMS * log(RAND.Rndm()));
+   double phiMS = twopi * RAND.Rndm();
+   double thxMS = rhoMS * cos(phiMS);
+   double thyMS = rhoMS * sin(phiMS);
 
    double targetThetax = fCobremsGenerator->getTargetThetax() * radian;
    double targetThetay = fCobremsGenerator->getTargetThetay() * radian;

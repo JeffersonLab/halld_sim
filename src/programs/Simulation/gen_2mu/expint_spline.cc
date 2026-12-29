@@ -31,6 +31,13 @@ static double yspline[] ={
 double expint_map(double z){
   static TSpline3 *sp = NULL;
   if(!sp) sp = new TSpline3("sp", zspline, yspline, 100);
+  if(z<0.05){  // series: the spline has no knot below 0.05 and E1 diverges like -ln z
+    double sum = -0.5772156649015329 - std::log(z), term = 1.0;
+    for(int k=1; k<=8; k++){ term *= -z/k; sum -= term/k; }
+    return sum;
+  }
   if(z<10) return sp->Eval(z);
-  return std::exp( (-2.17624) + (-1.02753)*z );
+  // asymptotic series exp(-z)/z (1 - 1/z + 2/z^2 - 6/z^3 + 24/z^4 - 120/z^5); the old fit exp(-2.176-1.028 z) is 37% high at z = 20
+  double iz = 1.0/z;
+  return std::exp(-z)*iz*(1.0 - iz*(1.0 - 2.0*iz*(1.0 - 3.0*iz*(1.0 - 4.0*iz*(1.0 - 5.0*iz)))));
 }
