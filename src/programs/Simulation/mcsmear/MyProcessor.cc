@@ -434,7 +434,13 @@ void MyProcessor::BeginRun(const std::shared_ptr<const JEvent>& event)
 		double fdc_gate = (fdc_nw - 36) * fadc125_period_ns;
 
 		hddm_s_merger::set_fdc_wires_max_hits(fdc_nhits);
-		hddm_s_merger::set_fdc_wires_min_delta_t_ns(fdc_width + 5.);
+		// FDC wires: the merge keeps the CCDB two-hit resolution FDC/fdc_parms FDC_TWO_HIT_RESOL (set above, 25 ns), the same
+		// value HDGeant4 uses for its own wire hit merging, instead of the readout WIDTH + 5 ns (55 ns). Measured on real
+		// random-trigger events of all run periods (2026-12-29): no two hits on a wire closer than 18 ns, about 60% of second
+		// hits recorded at 20-30 ns, all from about 31 ns; 25 ns is the compromise.
+		(void)fdc_width;
+		jout << "FDC wire merge two-hit resolution = " << hddm_s_merger::get_fdc_wires_min_delta_t_ns()
+		     << " ns (CCDB FDC_TWO_HIT_RESOL; readout WIDTH not used for FDC wires)" << endl;
 		hddm_s_merger::set_fdc_strips_max_hits(fdc_npeak);
 		hddm_s_merger::set_fdc_strips_readout_window_ns(fdc_gate);
 
