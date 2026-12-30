@@ -26,6 +26,7 @@
 #include <string>
 #include <vector>
 #include <atomic>
+#include <functional>
 #include <hddm_s_merger.h>
 #include "FDCStripShape.h"
 #include <mcsmear_config.h>
@@ -51,6 +52,8 @@ static thread_local int    fdc_strips_max_hits(1);
 static thread_local double fdc_strips_readout_window_ns(352.);
 // strip merge at the level of the fADC125 waveform (measured average pulse shape, FDCStripShape.h); false = one-sample rule
 static std::atomic<bool> fdc_strip_shape_merge(true);
+// uniform random numbers for the stop/continue choice (set per event in each thread by mcsmear; unset = smooth first peak)
+static thread_local std::function<double()> fdc_strip_uniform;
 
 static thread_local bool   enable_stc_merging(true);
 static thread_local int    stc_adc_max_hits(3);
@@ -224,6 +227,10 @@ namespace hddm_s_merger {
 
    void set_fdc_strip_shape_merge(bool on) {
       fdc_strip_shape_merge = on;
+   }
+
+   void set_fdc_strip_uniform(std::function<double()> uniform) {
+      fdc_strip_uniform = uniform;
    }
 
    bool get_stc_merging() {
@@ -1084,22 +1091,76 @@ static void fdc_strip_first_peak(int c1, double a1, double t1, int c2, double a2
    }
 }
 
+// sample at which a lone smooth pulse (class c, leading edge t in samples) is reported: its first local maximum
+static int fdc_strip_peak_sample(int c, double t)
+{
+   int k0 = (int)std::floor(t);
+   double prev = -1;
+   for (int k = k0; k < k0 + 48; ++k) {
+      double v = fdc_strip_shape_value(c, k - t);
+      if (prev > 0 && v < prev)
+         return k - 1;
+      prev = v;
+   }
+   return k0 + 47;
+}
+
+// Probability that the fADC125 peak search stops at the earlier pulse's own peak sample, as a function of the rise of the smooth
+// summed waveform at the next sample divided by the earlier pulse's amplitude. Measured 2026-12-29 on 79,900 two-pulse windows built
+// from real isolated raw-mode windows of run 121163 plus a scaled average second pulse (noise, pulse-shape fluctuations and the
+// firmware peak search included); about the same in all pulse-height groups from 50 to above 800 counts.
+static const int FDC_STRIP_NSTOP = 15;
+static const double FDC_STRIP_STOP_EDGE[FDC_STRIP_NSTOP - 1] =
+   {-0.05, -0.02, 0, 0.01, 0.02, 0.035, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.4, 0.6};
+static const double FDC_STRIP_STOP_PROB[FDC_STRIP_NSTOP] =
+   {0.921, 0.893, 0.848, 0.648, 0.575, 0.522, 0.456, 0.390, 0.304, 0.232, 0.182, 0.131, 0.106, 0.076, 0.058};
+
+static double fdc_strip_stop_prob(double x)
+{
+   int i = 0;
+   while (i < FDC_STRIP_NSTOP - 1 && x >= FDC_STRIP_STOP_EDGE[i])
+      ++i;
+   return FDC_STRIP_STOP_PROB[i];
+}
+
+
 static void fdc_strip_merge_weights(double tE_ns, double AE, double tL_ns, double AL, double &wE, double &wL)
 {
    double T = fadc125_period_ns;
+   double tE = tE_ns / T, tL = tL_ns / T;
    int cE = fdc_strip_shape_class(AE), cL = fdc_strip_shape_class(AL);
-   double mE, mL, dummy;
-   fdc_strip_first_peak(cE, 1., tE_ns / T, cE, 0., 0., mE, dummy);   // each pulse alone: its own sampled peak
-   fdc_strip_first_peak(cL, 1., tL_ns / T, cL, 0., 0., mL, dummy);
-   if (mE <= 0 || mL <= 0) {
+   int kE = fdc_strip_peak_sample(cE, tE), kL = fdc_strip_peak_sample(cL, tL);
+   double mE = fdc_strip_shape_value(cE, kE - tE);   // each pulse alone: its own sampled peak
+   double mL = fdc_strip_shape_value(cL, kL - tL);
+   if (mE <= 0 || mL <= 0 || AE <= 0) {
       wE = 1;
       wL = 0;
       return;
    }
-   double fE, fL;
-   fdc_strip_first_peak(cE, AE / mE, tE_ns / T, cL, AL / mL, tL_ns / T, fE, fL);
-   wE = fE / mE;
-   wL = fL / mL;
+   double aE = AE / mE, aL = AL / mL;
+   auto S = [&](int k) { return aE * fdc_strip_shape_value(cE, k - tE) + aL * fdc_strip_shape_value(cL, k - tL); };
+   // smooth sum: first local maximum
+   int k0 = (int)std::floor(tE), ks = k0 + 47;
+   for (int k = k0; k < k0 + 47; ++k)
+      if (S(k) > 0 && S(k + 1) < S(k)) {
+         ks = k;
+         break;
+      }
+   int kr = ks;
+   if (fdc_strip_uniform && ks >= kE) {
+      // noise and pulse-shape fluctuations: the peak search stops at the earlier pulse's peak with the measured probability,
+      // otherwise it climbs on to the maximum of the sum on the later pulse
+      double x = (S(kE + 1) - S(kE)) / AE;
+      kr = kE;
+      if (fdc_strip_uniform() >= fdc_strip_stop_prob(x)) {
+         int kmax = std::max(kL + 1, kE + 1);
+         for (int k = kE + 1; k <= kmax; ++k)
+            if (S(k) > S(kr))
+               kr = k;
+      }
+   }
+   wE = fdc_strip_shape_value(cE, kr - tE) / mE;
+   wL = fdc_strip_shape_value(cL, kr - tL) / mL;
 }
 
 hddm_s::FdcCathodeHitList &operator+=(hddm_s::FdcCathodeHitList &dst,

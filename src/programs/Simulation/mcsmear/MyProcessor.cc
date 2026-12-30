@@ -56,7 +56,9 @@ static std::atomic<long> Nmerge_skipped(0);
 // 1000 (file already written with the split numbering); MERGE:FDC_SPLIT_ASSIGN=0 switches it off for all files.
 static int MERGE_FDC_SPLIT_ASSIGN(1);
 // FDC strips: random-trigger and simulated pulses on one channel merged at the waveform level (measured fADC125 pulse shape:
-// time of the earlier pulse, amplitude = first peak of the summed waveform); 0 = the earlier one-sample rule
+// time of the earlier pulse, amplitude = peak reported by the firmware peak search on the summed waveform). 1 = with the measured
+// probability that noise and pulse-shape fluctuations stop the search at the earlier pulse's peak (default); 2 = first peak of the
+// smooth sum; 0 = the earlier one-sample rule
 static int MERGE_FDC_STRIP_SHAPE(1);
 static std::mutex fdc_split_mutex;
 static std::map<hddm_s::istream*, bool> fdc_split_labeled;   // file seen with the split numbering
@@ -170,7 +172,7 @@ void MyProcessor::Init(void)
                             "before the merge; switches itself off for a file whose events already carry strips > 1000 (default 1); 0 = off");
    jout << "MERGE_FDC_SPLIT_ASSIGN = " << MERGE_FDC_SPLIT_ASSIGN << endl;
    app->SetDefaultParameter("MERGE:FDC_STRIP_SHAPE", MERGE_FDC_STRIP_SHAPE,
-                            "1 = merge FDC strip pulses at the waveform level with the measured fADC125 pulse shape (default); 0 = one-sample rule");
+                            "FDC strip pulse merge: 1 = waveform level, measured fADC125 pulse shape, stop/continue of the peak search drawn with the measured probability (default); 2 = first peak of the smooth sum; 0 = one-sample rule");
    hddm_s_merger::set_fdc_strip_shape_merge(MERGE_FDC_STRIP_SHAPE != 0);
    jout << "MERGE_FDC_STRIP_SHAPE = " << MERGE_FDC_STRIP_SHAPE << endl;
 
@@ -750,6 +752,10 @@ void MyProcessor::Process(const std::shared_ptr<const JEvent>& event)
                hddm_s_merger::set_t_shift_ns(-RFiter->getTsync());
          long nonfinite0 = hddm_s_merger::get_nonfinite_times_this_thread();
          hddm_s_merger::set_tag_keep_true(MERGE_TAG_KEEP_TRUE);
+         if (MERGE_FDC_STRIP_SHAPE == 1)
+            hddm_s_merger::set_fdc_strip_uniform([](){ return gDRandom.Uniform(); });
+         else
+            hddm_s_merger::set_fdc_strip_uniform(nullptr);
          *record += *record2;
          if (hddm_s_merger::get_nonfinite_times_this_thread() != nonfinite0) {
             static std::mutex warned_mutex;

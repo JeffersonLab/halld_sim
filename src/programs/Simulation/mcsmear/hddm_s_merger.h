@@ -7,6 +7,7 @@
 #ifndef _HDDM_S_MERGER_H_
 #define _HDDM_S_MERGER_H_
 
+#include <functional>
 #include <HDDM/hddm_s.hpp>
 #include <map>
 #include <string>
@@ -41,6 +42,7 @@ namespace hddm_s_merger {
    void set_fdc_strips_readout_window_ns(double dt_ns);
    bool get_fdc_strip_shape_merge();
    void set_fdc_strip_shape_merge(bool on);
+   void set_fdc_strip_uniform(std::function<double()> uniform);
 
    // hits merging / truncation parameters for the STC
    bool get_stc_merging();
