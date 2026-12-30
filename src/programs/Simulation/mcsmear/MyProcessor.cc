@@ -242,6 +242,8 @@ void MyProcessor::Init(void)
    app->SetDefaultParameter("FDC:FORM_EFF_PARAMS", fdc_config_t::FDC_FORM_EFF_PARAMS,
                             "q6p: text table of the 14-parameter formation model per run set (see FDCSmearer.h); the row holding the run is used;"
                             " empty (default) = off; exclusive with FDC:FORM_EFF_TABLE");
+   app->SetDefaultParameter("FDC:FORM_EFF_TABLE_PLANE", fdc_config_t::FDC_FORM_EFF_TABLE_PLANE,
+                            "q15: per-plane table of the formation factor per run set (see FDCSmearer.h); needs FDC:FORM_EFF_PARAMS; empty (default) = off");
    app->SetDefaultParameter("FDC:LATE_FRAC0", fdc_config_t::FDC_LATE_FRAC0, "q7: late-delay probability away from the cell edge (see FDCSmearer.h)");
    app->SetDefaultParameter("FDC:LATE_FRAC_EDGE", fdc_config_t::FDC_LATE_FRAC_EDGE, "q7: extra late-delay probability at the cell edge, x exp((d - D0)/W)");
    app->SetDefaultParameter("FDC:LATE_D0", fdc_config_t::FDC_LATE_D0, "q7: late delay edge position D0 (mm, default 4.7)");

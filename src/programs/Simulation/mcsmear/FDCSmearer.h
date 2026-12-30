@@ -69,6 +69,13 @@ class fdc_config_t
 	// d = doca in mm (clamped to 0-5), r in cm (clamped to 3.75-46.25); the crossing is kept with probability min(eff_data/eff_mc, 1), removed as for
 	// FDC:FORM_EFF_TABLE (FDC:FORM_KILL, FDC:FORM_KILL_WIREFRAC). Exclusive with FDC:FORM_EFF_TABLE.
 	static std::string FDC_FORM_EFF_PARAMS;
+	// q15 (rho0study-10-2026, 2026-12-30): FDC:FORM_EFF_TABLE_PLANE = per-plane TABLE of the formation factor min(eff_data/eff_mc, 1),
+	// lines "<run set> <run,run,...> <plane 1-24> <rbin 0-19> <dbin 0-24> <factor>" (# = comment), rbin = radius in 2.5 cm bins, dbin = doca in
+	// 0.2 mm bins, as FDC:FORM_EFF_TABLE; all 24 x 20 x 25 cells of the current run's set must be given (the run must be in exactly one set).
+	// Needs FDC:FORM_EFF_PARAMS (kept for the run-set check and the log); replaces its factor plane by plane and cell by cell. plane = 3 (module - 1) + layer.
+	static std::string FDC_FORM_EFF_TABLE_PLANE;
+	std::vector<float> form_eff_pl;   // [plane 0-23][rbin 0-19][dbin 0-24]
+	bool form_tpl = false;
 	// q7 (2026-11-28): fit-stage hit properties. (1) late avalanche: with probability f(d) = FDC:LATE_FRAC0 + FDC:LATE_FRAC_EDGE exp((min(d, D0) - D0)/W)
 	// (d = the track's doca to its nearest wire in the chamber, mm; D0 = FDC:LATE_D0, W = FDC:LATE_W, mm) the track's common drift shift in the chamber
 	// (wire and strips alike) gets an extra delay drawn from Exp(FDC:LATE_TAU ns); off when LATE_TAU <= 0. (2) along-wire strip shift: one shift dy per

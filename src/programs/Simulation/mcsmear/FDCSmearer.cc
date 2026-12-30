@@ -30,6 +30,7 @@ std::string fdc_config_t::FDC_STRIP_TIME_TABLE("");
 double fdc_config_t::FDC_STRIP_T0_PKG[4] = {0., 0., 0., 0.};
 std::string fdc_config_t::FDC_FORM_EFF_TABLE("");
 std::string fdc_config_t::FDC_FORM_EFF_PARAMS("");
+std::string fdc_config_t::FDC_FORM_EFF_TABLE_PLANE("");
 double fdc_config_t::FDC_LATE_FRAC0(0.), fdc_config_t::FDC_LATE_FRAC_EDGE(0.), fdc_config_t::FDC_LATE_D0(4.7), fdc_config_t::FDC_LATE_W(0.4), fdc_config_t::FDC_LATE_TAU(0.), fdc_config_t::FDC_LATE_TAU_EDGE(0.);
 double fdc_config_t::FDC_STRIP_YSHIFT_SIGMA(0.), fdc_config_t::FDC_STRIP_YSHIFT_TAILFRAC(0.), fdc_config_t::FDC_STRIP_YSHIFT_TAILSIGMA(0.), fdc_config_t::FDC_STRIP_YSHIFT_VSIGN(1.);
 int fdc_config_t::FDC_FORM_KILL(1);
@@ -256,6 +257,34 @@ fdc_config_t::fdc_config_t(const std::shared_ptr<const JEvent>& event)
 		     << "; factor at d = 4.4 mm, r = 6.25 cm: " << form_factor(4.4, 6.25) << ", r = 41.25 cm: " << form_factor(4.4, 41.25)
 		     << ", FDC:FORM_KILL = " << FDC_FORM_KILL << ", wire fraction " << FDC_FORM_KILL_WIREFRAC << jendl;
 	}
+	// q15: per-plane table of the formation factor (FDC:FORM_EFF_TABLE_PLANE), the 24 x 20 x 25 cells of the current run's set
+	if (FDC_FORM_EFF_TABLE_PLANE != "") {
+		if (!form_p) throw JException("FDC:FORM_EFF_TABLE_PLANE needs FDC:FORM_EFF_PARAMS (the global row, kept for the run-set check and the log)");
+		std::ifstream tf(FDC_FORM_EFF_TABLE_PLANE.c_str());
+		if (!tf) throw JException("FDC:FORM_EFF_TABLE_PLANE " + FDC_FORM_EFF_TABLE_PLANE + " cannot be opened");
+		int run = event->GetRunNumber(); std::string line, setname; int ncell = 0; double sum = 0., fmin = 1e9;
+		form_eff_pl.assign(24 * 20 * 25, -1.f);
+		while (std::getline(tf, line)) {
+			if (line.empty() || line[0] == '#') continue;
+			std::istringstream ls(line); std::string name, runs; int pl, rb, db; double f;
+			if (!(ls >> name >> runs >> pl >> rb >> db >> f)) throw JException("FDC:FORM_EFF_TABLE_PLANE " + FDC_FORM_EFF_TABLE_PLANE + ": bad line: " + line);
+			std::istringstream rs(runs); std::string tok; bool has = false;
+			while (std::getline(rs, tok, ',')) if (!tok.empty() && std::stoi(tok) == run) has = true;
+			if (!has) continue;
+			if (!setname.empty() && name != setname) throw JException("FDC:FORM_EFF_TABLE_PLANE: run " + std::to_string(run) + " found in two run sets");
+			setname = name;
+			if (pl < 1 || pl > 24 || rb < 0 || rb > 19 || db < 0 || db > 24 || !(f >= 0)) throw JException("FDC:FORM_EFF_TABLE_PLANE: value out of range: " + line);
+			float &cell = form_eff_pl[((pl - 1) * 20 + rb) * 25 + db];
+			if (cell >= 0) throw JException("FDC:FORM_EFF_TABLE_PLANE: cell given twice: " + line);
+			cell = f; ncell++; sum += std::min(f, 1.); fmin = std::min(fmin, f);
+		}
+		if (ncell != 24 * 20 * 25) throw JException("FDC:FORM_EFF_TABLE_PLANE " + FDC_FORM_EFF_TABLE_PLANE + ": run " + std::to_string(run) + ": " + std::to_string(ncell) + " cells (need 12000)");
+		form_tpl = true;
+		auto at = [&](int pl, double r, double d) { return form_eff_pl[((pl - 1) * 20 + int(r / 2.5)) * 25 + int(d / 0.2)]; };
+		jout << "FDC q15 per-plane formation table " << FDC_FORM_EFF_TABLE_PLANE << ": run " << run << " -> run set " << setname << ": 12000 cells, mean min(factor,1) "
+		     << sum / ncell << ", smallest " << fmin << "; factor at d = 4.4 mm, r = 6.25 cm: plane 1 " << at(1, 6.25, 4.4) << ", plane 11 " << at(11, 6.25, 4.4)
+		     << ", plane 20 " << at(20, 6.25, 4.4) << jendl;
+	}
 
 }
 
@@ -313,6 +342,10 @@ void FDCSmearer::SmearEvent(hddm_s::HDDM *record)
             int rb = int(r->second / 2.5); if (rb < 0) rb = 0; if (rb > 19) rb = 19;
             int db = int(n.second.first / 0.02); if (db < 0) db = 0; if (db > 24) db = 24;
             double keep = fdc_config->form_p ? fdc_config->form_factor(10. * n.second.first, r->second) : std::min(1., fdc_config->form_eff[rb][db]);
+            if (fdc_config->form_tpl) {   // q15: per-plane table replaces the global factor
+               int pl = 3 * (iter->getModule() - 1) + iter->getLayer();
+               if (pl >= 1 && pl <= 24) keep = std::min(1.f, fdc_config->form_eff_pl[((pl - 1) * 20 + rb) * 25 + db]);
+            }
             if (gDRandom.Rndm() >= keep) {
                int mode = fdc_config_t::FDC_FORM_KILL; if (mode == 3) mode = (gDRandom.Rndm() < fdc_config_t::FDC_FORM_KILL_WIREFRAC) ? 1 : 2;
                if (mode == 1) kill_wire.insert(n.first); else kill_strip.insert(n.first);
