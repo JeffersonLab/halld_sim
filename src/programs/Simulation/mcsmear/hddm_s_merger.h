@@ -39,6 +39,8 @@ namespace hddm_s_merger {
    void set_fdc_strips_max_hits(int maxhits);
    double get_fdc_strips_readout_window_ns();
    void set_fdc_strips_readout_window_ns(double dt_ns);
+   bool get_fdc_strip_shape_merge();
+   void set_fdc_strip_shape_merge(bool on);
 
    // hits merging / truncation parameters for the STC
    bool get_stc_merging();

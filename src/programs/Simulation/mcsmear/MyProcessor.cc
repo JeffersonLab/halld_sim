@@ -55,6 +55,9 @@ static std::atomic<long> Nmerge_skipped(0);
 // The assignment switches itself off for a random-trigger file at the first event of that file that carries a strip number above
 // 1000 (file already written with the split numbering); MERGE:FDC_SPLIT_ASSIGN=0 switches it off for all files.
 static int MERGE_FDC_SPLIT_ASSIGN(1);
+// FDC strips: random-trigger and simulated pulses on one channel merged at the waveform level (measured fADC125 pulse shape:
+// time of the earlier pulse, amplitude = first peak of the summed waveform); 0 = the earlier one-sample rule
+static int MERGE_FDC_STRIP_SHAPE(1);
 static std::mutex fdc_split_mutex;
 static std::map<hddm_s::istream*, bool> fdc_split_labeled;   // file seen with the split numbering
 static fdc_split_assign_counts fdc_split_counts;
@@ -166,6 +169,10 @@ void MyProcessor::Init(void)
                             "put hits of the split FDC cathode strips 85-108 of random-trigger events on their half (bottom = strip+1000) "
                             "before the merge; switches itself off for a file whose events already carry strips > 1000 (default 1); 0 = off");
    jout << "MERGE_FDC_SPLIT_ASSIGN = " << MERGE_FDC_SPLIT_ASSIGN << endl;
+   app->SetDefaultParameter("MERGE:FDC_STRIP_SHAPE", MERGE_FDC_STRIP_SHAPE,
+                            "1 = merge FDC strip pulses at the waveform level with the measured fADC125 pulse shape (default); 0 = one-sample rule");
+   hddm_s_merger::set_fdc_strip_shape_merge(MERGE_FDC_STRIP_SHAPE != 0);
+   jout << "MERGE_FDC_STRIP_SHAPE = " << MERGE_FDC_STRIP_SHAPE << endl;
 
    // enable on-the-fly bzip2 compression on output stream
    if (HDDM_USE_COMPRESSION == 0) {

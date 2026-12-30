@@ -27,6 +27,7 @@
 #include <vector>
 #include <atomic>
 #include <hddm_s_merger.h>
+#include "FDCStripShape.h"
 #include <mcsmear_config.h>
 
 #include <TAGMSmearer.h>
@@ -48,6 +49,8 @@ static thread_local int    fdc_wires_max_hits(8);
 static thread_local double fdc_wires_min_delta_t_ns(35.);
 static thread_local int    fdc_strips_max_hits(1);
 static thread_local double fdc_strips_readout_window_ns(352.);
+// strip merge at the level of the fADC125 waveform (measured average pulse shape, FDCStripShape.h); false = one-sample rule
+static std::atomic<bool> fdc_strip_shape_merge(true);
 
 static thread_local bool   enable_stc_merging(true);
 static thread_local int    stc_adc_max_hits(3);
@@ -213,6 +216,14 @@ namespace hddm_s_merger {
 
    void set_fdc_strips_readout_window_ns(double dt_ns) {
       fdc_strips_readout_window_ns = dt_ns;
+   }
+
+   bool get_fdc_strip_shape_merge() {
+      return fdc_strip_shape_merge;
+   }
+
+   void set_fdc_strip_shape_merge(bool on) {
+      fdc_strip_shape_merge = on;
    }
 
    bool get_stc_merging() {
@@ -1031,6 +1042,66 @@ static double fdc_strip_peakamp(hddm_s::FdcCathodeHit &hit)
    return hit.getQ();
 }
 
+// Waveform-level merge of two pulses on one FDC strip channel. The fADC125 reports one pulse per channel per event: the
+// leading edge of the first pulse and the first peak of the summed waveform (peak search stops at the first falling sample).
+// Each pulse is represented by the measured average shape of its pulse-height class (FDCStripShape.h), scaled so that the
+// pulse alone reproduces its own reported amplitude on the 8 ns sample grid. Returns the weights of the earlier and the later
+// pulse in the reported amplitude: A = AE*wE + AL*wL (the same weights are applied to q).
+static double fdc_strip_shape_value(int c, double tau)
+{
+   double x = (tau - FDC_STRIP_SHAPE_TMIN) / FDC_STRIP_SHAPE_BIN - 0.5;
+   if (x < 0 || x >= FDC_STRIP_SHAPE_NBINS - 1)
+      return 0;
+   int i = (int)x;
+   double f = x - i;
+   return FDC_STRIP_SHAPE[c][i] * (1 - f) + FDC_STRIP_SHAPE[c][i + 1] * f;
+}
+
+static int fdc_strip_shape_class(double A)
+{
+   for (int k = 5; k > 0; --k)
+      if (A >= FDC_STRIP_SHAPE_CLASS_MIN[k])
+         return k;
+   return 0;
+}
+
+// first local maximum of a1*shape(c1, k - t1) + a2*shape(c2, k - t2) over samples k from the one containing t1 (times in
+// samples); returns the two shape values there
+static void fdc_strip_first_peak(int c1, double a1, double t1, int c2, double a2, double t2, double &f1, double &f2)
+{
+   int k0 = (int)std::floor(t1);
+   double prev = -1;
+   f1 = f2 = 0;
+   for (int k = k0; k < k0 + 48; ++k) {
+      double v1 = fdc_strip_shape_value(c1, k - t1);
+      double v2 = (a2 != 0)? fdc_strip_shape_value(c2, k - t2) : 0;
+      double sum = a1 * v1 + a2 * v2;
+      if (prev > 0 && sum < prev)
+         return;
+      prev = sum;
+      f1 = v1;
+      f2 = v2;
+   }
+}
+
+static void fdc_strip_merge_weights(double tE_ns, double AE, double tL_ns, double AL, double &wE, double &wL)
+{
+   double T = fadc125_period_ns;
+   int cE = fdc_strip_shape_class(AE), cL = fdc_strip_shape_class(AL);
+   double mE, mL, dummy;
+   fdc_strip_first_peak(cE, 1., tE_ns / T, cE, 0., 0., mE, dummy);   // each pulse alone: its own sampled peak
+   fdc_strip_first_peak(cL, 1., tL_ns / T, cL, 0., 0., mL, dummy);
+   if (mE <= 0 || mL <= 0) {
+      wE = 1;
+      wL = 0;
+      return;
+   }
+   double fE, fL;
+   fdc_strip_first_peak(cE, AE / mE, tE_ns / T, cL, AL / mL, tL_ns / T, fE, fL);
+   wE = fE / mE;
+   wL = fL / mL;
+}
+
 hddm_s::FdcCathodeHitList &operator+=(hddm_s::FdcCathodeHitList &dst,
                                       hddm_s::FdcCathodeHitList &src)
 {
@@ -1089,7 +1160,20 @@ hddm_s::FdcCathodeHitList &operator+=(hddm_s::FdcCathodeHitList &dst,
 
       double origQ = dst(0).getQ();  
 
-      if (src_hitsample == dst_hitsample) { // same sample, add pulse heights
+      if (fdc_strip_shape_merge) {
+         // waveform-level merge: time of the earlier pulse, first peak of the summed waveform
+         double origA = fdc_strip_peakamp(dst(0));
+         bool randomFirst = (t < origT);
+         double tE = randomFirst? t : origT, tL = randomFirst? origT : t;
+         double AE = randomFirst? newA : origA, AL = randomFirst? origA : newA;
+         double qE = randomFirst? newQ : origQ, qL = randomFirst? origQ : newQ;
+         double wE, wL;
+         fdc_strip_merge_weights(tE, AE, tL, AL, wE, wL);
+         dst(0).setT(tE);
+         dst(0).setQ(qE * wE + qL * wL);
+         dst(0).getFdcDigihit().setPeakAmp(AE * wE + AL * wL);
+      }
+      else if (src_hitsample == dst_hitsample) { // same sample, add pulse heights
 
          double origA = fdc_strip_peakamp(dst(0));
  	 if (t < origT) dst(0).setT(t);
