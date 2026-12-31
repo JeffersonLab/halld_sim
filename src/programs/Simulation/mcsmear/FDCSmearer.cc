@@ -31,6 +31,7 @@ double fdc_config_t::FDC_STRIP_T0_PKG[4] = {0., 0., 0., 0.};
 std::string fdc_config_t::FDC_FORM_EFF_TABLE("");
 std::string fdc_config_t::FDC_FORM_EFF_PARAMS("");
 std::string fdc_config_t::FDC_FORM_EFF_TABLE_PLANE("");
+std::string fdc_config_t::FDC_STRIP_RESPONSE_TABLE("");
 double fdc_config_t::FDC_LATE_FRAC0(0.), fdc_config_t::FDC_LATE_FRAC_EDGE(0.), fdc_config_t::FDC_LATE_D0(4.7), fdc_config_t::FDC_LATE_W(0.4), fdc_config_t::FDC_LATE_TAU(0.), fdc_config_t::FDC_LATE_TAU_EDGE(0.);
 double fdc_config_t::FDC_STRIP_YSHIFT_SIGMA(0.), fdc_config_t::FDC_STRIP_YSHIFT_TAILFRAC(0.), fdc_config_t::FDC_STRIP_YSHIFT_TAILSIGMA(0.), fdc_config_t::FDC_STRIP_YSHIFT_VSIGN(1.);
 int fdc_config_t::FDC_FORM_KILL(1);
@@ -285,6 +286,33 @@ fdc_config_t::fdc_config_t(const std::shared_ptr<const JEvent>& event)
 		     << sum / ncell << ", smallest " << fmin << "; factor at d = 4.4 mm, r = 6.25 cm: plane 1 " << at(1, 6.25, 4.4) << ", plane 11 " << at(11, 6.25, 4.4)
 		     << ", plane 20 " << at(20, 6.25, 4.4) << jendl;
 	}
+	// q8ws: per-run-set strip response table (FDC:STRIP_RESPONSE_TABLE), replaces the CCDB strip efficiencies
+	if (FDC_STRIP_RESPONSE_TABLE != "") {
+		std::ifstream tf(FDC_STRIP_RESPONSE_TABLE.c_str());
+		if (!tf) throw JException("FDC:STRIP_RESPONSE_TABLE " + FDC_STRIP_RESPONSE_TABLE + " cannot be opened");
+		for (int i = 0; i < 48; i++) for (int j = 0; j < 216; j++) { srt_keep[i][j] = 1.f; srt_gm[i][j] = 1.f; srt_w[i][j] = 0.f; }
+		int run = event->GetRunNumber(); std::string line, setname; int nset = 0, ndead = 0, nweak = 0, nkeep = 0; std::set<int> seen;
+		while (std::getline(tf, line)) {
+			if (line.empty() || line[0] == '#') continue;
+			std::istringstream ls(line); std::string name, runs; int cp, key; double keep, gm, w;
+			if (!(ls >> name >> runs >> cp >> key >> keep >> gm >> w)) throw JException("FDC:STRIP_RESPONSE_TABLE " + FDC_STRIP_RESPONSE_TABLE + ": bad line: " + line);
+			std::istringstream rs(runs); std::string tok; bool has = false;
+			while (std::getline(rs, tok, ',')) if (!tok.empty() && std::stoi(tok) == run) has = true;
+			if (!has) continue;
+			if (!setname.empty() && name != setname) throw JException("FDC:STRIP_RESPONSE_TABLE: run " + std::to_string(run) + " found in two run sets");
+			setname = name;
+			if (cp == 0 && key == 0) { nset++; continue; }
+			if (cp < 1 || cp > 48 || key < 1 || key > 216 || !(keep >= 0 && keep <= 1) || !(gm > 0) || !(w >= 0))
+				throw JException("FDC:STRIP_RESPONSE_TABLE: value out of range: " + line);
+			if (!seen.insert(cp * 1000 + key).second) throw JException("FDC:STRIP_RESPONSE_TABLE: channel given twice: " + line);
+			srt_keep[cp-1][key-1] = keep; srt_gm[cp-1][key-1] = gm; srt_w[cp-1][key-1] = w;
+			if (keep == 0) ndead++; else if (gm != 1 || w != 0) nweak++; else nkeep++;
+		}
+		if (nset != 1) throw JException("FDC:STRIP_RESPONSE_TABLE " + FDC_STRIP_RESPONSE_TABLE + ": run " + std::to_string(run) + " not marked in exactly one run set");
+		srt = true;
+		jout << "FDC q8ws strip response table " << FDC_STRIP_RESPONSE_TABLE << ": run " << run << " -> run set " << setname << ": " << ndead
+		     << " dead, " << nweak << " weak (amplitude model), " << nkeep << " reduced keep; CCDB strip efficiencies not applied" << jendl;
+	}
 
 }
 
@@ -473,11 +501,22 @@ void FDCSmearer::SmearEvent(hddm_s::HDDM *record)
           hddm_s::FdcCathodeTruthHitList::iterator titer;
           for (titer = thits.begin(); titer != thits.end(); ++titer) {
             // correct simulation efficiencies 
-            if (config->APPLY_EFFICIENCY_CORRECTIONS
+            // q8ws: the measured strip response replaces the CCDB strip efficiency
+            int srt_cp = -1, srt_k = -1;
+            if (fdc_config->srt) {
+               srt_cp = fdc_config_t::q4_cplane(siter->getModule(), siter->getLayer(), siter->getPlane()) - 1;
+               int s_ = siter->getStrip(); srt_k = (s_ > 1000) ? s_ - 1000 + 108 - 1 : s_ - 1;
+               if (srt_cp < 0 || srt_cp > 47 || srt_k < 0 || srt_k > 215) continue;
+               if (fdc_config->srt_keep[srt_cp][srt_k] < 1.f && !gDRandom.DecideToAcceptHit(fdc_config->srt_keep[srt_cp][srt_k]))
+                  continue;
+            }
+            else if (config->APPLY_EFFICIENCY_CORRECTIONS
                   && !gDRandom.DecideToAcceptHit(fdc_config->GetEfficiencyCorrectionFactor(siter)))
               	continue;
           
             double qsig = titer->getQ() * gain * atten_of_track(titer->getItrack()) * fluct_of_track(titer->getItrack());
+            if (fdc_config->srt && (fdc_config->srt_gm[srt_cp][srt_k] != 1.f || fdc_config->srt_w[srt_cp][srt_k] > 0.f))
+               qsig *= fdc_config->srt_gm[srt_cp][srt_k] * exp(fdc_config->srt_w[srt_cp][srt_k] * gDRandom.SampleGaussian(1.));
             double dq7 = qsig * (q7_sc(siter->getPlane(), siter->getStrip(), titer->getItrack()) - 1.);   // q7f: strip-shift change, recorded only
             double q = qsig;
             double t = titer->getT() + drift_shift(titer->getItrack());

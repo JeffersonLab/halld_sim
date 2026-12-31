@@ -76,6 +76,14 @@ class fdc_config_t
 	static std::string FDC_FORM_EFF_TABLE_PLANE;
 	std::vector<float> form_eff_pl;   // [plane 0-23][rbin 0-19][dbin 0-24]
 	bool form_tpl = false;
+	// q8ws (rho0study-10-2026, 2026-12-30): FDC:STRIP_RESPONSE_TABLE = per-run-set strip response measured in data, REPLACING the CCDB
+	// strip_mc_efficiency for strips (wires keep the CCDB table). Lines "<run set> <run,run,...> <cathode plane 1-48> <key 1-216> <keep> <gm> <w>"
+	// (# = comment); cathode plane = q4_cplane(module, layer, plane); key = strip, + 108 for the second half of a split strip (hddm strip + 1000);
+	// each simulated strip hit is kept with probability <keep>, and its charge is multiplied by g with ln g ~ Gauss(ln gm, w) (before the pedestal
+	// noise and the threshold). Strips not listed: keep 1, g 1. Lines "<set> <runs> 0 0 1 1 0" mark a run set; the run must be in exactly one set.
+	static std::string FDC_STRIP_RESPONSE_TABLE;
+	bool srt = false;
+	float srt_keep[48][216], srt_gm[48][216], srt_w[48][216];
 	// q7 (2026-11-28): fit-stage hit properties. (1) late avalanche: with probability f(d) = FDC:LATE_FRAC0 + FDC:LATE_FRAC_EDGE exp((min(d, D0) - D0)/W)
 	// (d = the track's doca to its nearest wire in the chamber, mm; D0 = FDC:LATE_D0, W = FDC:LATE_W, mm) the track's common drift shift in the chamber
 	// (wire and strips alike) gets an extra delay drawn from Exp(FDC:LATE_TAU ns); off when LATE_TAU <= 0. (2) along-wire strip shift: one shift dy per
